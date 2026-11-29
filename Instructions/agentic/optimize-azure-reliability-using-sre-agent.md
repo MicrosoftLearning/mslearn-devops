@@ -2,13 +2,13 @@
 lab:
   topic: Agentic
   title: 'Optimizing Azure Reliability using Azure SRE Agent'
-  description: 'This exercise demonstrates the full agentic operations control loop **Detect → Investigate → Explain → Propose → Approve → Execute → Verify**. Which gets applied to a traditional Azure workload architecture using App Service and Cosmos DB.'
+  description: 'Apply the agentic operations control loop to App Service and Cosmos DB, connect GitHub incident tracking, and configure alert-driven investigations with Azure SRE Agent.'
   level: 300
   Duration: 45 minutes
   islab: true
   primarytopics:
     - Azure
-    - Azure DevOps
+    - GitHub
     - MCP
 ---
 
@@ -22,54 +22,21 @@ This scenario demonstrates the full agentic operations control loop:
 
 Which gets applied to a traditional Azure workload architecture using App Service and Cosmos DB. Starting from a successfully running scenario, you simulate a managed identity authorization failure error, resulting in HTTP 500 error messages. By using Azure SRE Agent and Agentic AI concepts, you gain experience in using Azure SRE Agent to investigate, troubleshoot, mitigate the incident. The outcome is having a reliable workload scenario back, at the end of the exercise.
 
-A product catalog API running on **Azure App Service** suddenly begins returning HTTP 500 errors. There was no code deployment, and, crucially, no changes to application settings — the `COSMOS_ACCOUNT_ENDPOINT` value is correct. The App Service uses a **system-assigned managed identity** to authenticate to Azure Cosmos DB via Cosmos DB's built-in data-plane RBAC. You as cloud operator, cleaning up stale role assignments, inadvertently deleted the role assignment that granted the App Service identity access to Cosmos DB. Every request that queries the database now fails with an authorization exception. You rely on Azure SRE Agent to investigate, triage, provide a solution and assist in fixing the problem and restoring the workload to a healthy state. 
+A product catalog API running on **Azure App Service** suddenly begins returning HTTP 500 errors. There was no code deployment, and, crucially, no changes to application settings — the `COSMOS_ACCOUNT_ENDPOINT` value is correct. The App Service uses a **system-assigned managed identity** to authenticate to Azure Cosmos DB via Cosmos DB's built-in data-plane RBAC. You as cloud operator inadvertently disabled this identity. Every request that queries the database now fails with an authentication exception. You rely on Azure SRE Agent to investigate, triage, provide a solution and assist in fixing the problem and restoring the workload to a healthy state.
 
 This is a realistic and increasingly common failure pattern in organizations that have migrated to keyless authentication (managed identity / workload identity). There is no secret to rotate and no connection string to check — the failure lives entirely in the identity and RBAC layer.
-
-This exercise should take approximately **45** minutes to complete.
-
 ## Before you start
 
 Before you can start this exercise, ensure you have:
-
 - Access to an **[Azure Subscription](https://portal.azure.com)** with Contributor permissions. (Get a free Azure account: [https://azure.microsoft.com/free/](https://azure.microsoft.com/free/))
 - Access to the **[Azure portal Cloud Shell](https://shell.azure.com)** 
+- A **GitHub account** with permission to create a personal lab repository and create and update issues. Pushing a source change is needed only for optional Task 7.
+- **SRE Agent Administrator** access for configuring the agent and approving write actions. Task 6 also requires an administrator who can grant **Monitoring Contributor** at subscription scope; arrange this access before the session.
 
 > **Note**: At the time of writing this lab, Azure SRE Agent can only be deployed in *EastUS2*, *SwedenCentral* or *AustraliaEast* Azure Regions. The application workload itself, can be deployed in any given Azure region of choice, supporting the workload scenario within your subscription limits.
 
 > **Note**: The Azure SRE Agent uses Large Language Model and Generative AI agents, which don't require a separate GitHub Copilot or similar Generative AI subscription. Billing occurs through your Azure subscription.
-
----
-**OPTIONAL**
-
 For ease of deployment across different platforms, this exercise **suggests to use Azure Cloud Shell**. However, if you want, you can run the scenario deployment from your local development workstation. You need both Azure CLI and Azure Developer CLI installed for this. 
-
-- The Azure Developer CLI is used to provision the baseline Azure infrastructure and manage deployments. Azure Developer CLI is embedded in Azure Cloud Shell. Only if you want to run the deployment from your local machine, instead of Azure Cloud Shell, you need to follow the below installation guidelines.
-
-- **Download Azure Developer CLI**: [https://learn.microsoft.com/azure/developer/azure-developer-cli/install-azd](https://learn.microsoft.com/azure/developer/azure-developer-cli/install-azd)
-- **Installation guide**: [Install or update Azure Developer CLI](https://learn.microsoft.com/azure/developer/azure-developer-cli/install-azd)
-- **Verify installation**:
-  ```bash
-  azd version
-  # Should show Azure Developer CLI version 1.5.0 or later
-  ```
-
-- The Azure Command-Line Interface (CLI) is used to authenticate and interact with Azure services. Azure CLI is embedded in Azure Cloud Shell. Only if you want to run the deployment from your local machine, instead of Azure Cloud Shell, you need to follow the below installation guidelines.
-
-- **Download Azure CLI**: [https://learn.microsoft.com/cli/azure/install-azure-cli](https://learn.microsoft.com/cli/azure/install-azure-cli)
-- **Installation guide**: [How to install the Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli)
-- **Verify installation**:
-  ```bash
-  az --version
-  # Should show Azure CLI version 2.50.0 or later
-  ```
-
-**Platform-specific installation**:
-- **Windows**: [Install Azure CLI on Windows](https://learn.microsoft.com/cli/azure/install-azure-cli-windows)
-- **macOS**: [Install Azure CLI on macOS](https://learn.microsoft.com/cli/azure/install-azure-cli-macos)
-- **Linux**: [Install Azure CLI on Linux](https://learn.microsoft.com/cli/azure/install-azure-cli-linux)
-
----
 
 ### Task 1: Baseline scenario deployment
 
@@ -88,47 +55,27 @@ git clone https://github.com/MicrosoftLearning/mslearn-devops.git
 ```bash
 cd ./mslearn-devops
 ```
-
-6. Trigger the Azure Developer CLI authentication by running the following command:
-
-```bash
-azd auth login
-```
-
-7. You will get prompted with a **devicelogin** URL and code, similar to below:
-
-```bash
-Cloud Shell is automatically authenticated under the initial account used to sign in. Run 'azd auth login' only if you need to use a different account.
-To sign in, use a web browser to open the page https://microsoft.com/devicelogin and enter the code <YOURCODE> to authenticate.
-```
-
-8. Open the **[https://microsoft.com/devicelogin](https://microsoft.com/devicelogin)** URL in the browser, and provide the device login code in the popup window that says 'Enter code to allow access"
-9. Select **Next**
-10. When asked for your Azure credentials, log on with your Azure admin account credentials. Select **Sign-in**
-11. When you are asked if you are trying to sign in to Microsoft Azure CLI, confirm by selecting **Continue**
-12. After successful login, you can **close** the devicelogin browser window
-13. Back in Azure Cloud Shell, **run** the following command to start the Azure resources deployment
+6. **Run** the following command to start the Azure resources deployment together with the sample API app deployment 
 
 ```bash
 cd ./sre-agent-src
 azd up
 ```
 
-14. You are prompted for a **unique environment name**. Enter **srelab**
-15. You are then prompted for your Azure subscription(s). Select the **subscription** you want to use for this deployment
-16. You are prompted for the **Azure region**. Select an Azure region of your choice which support the workload scenario
-17. The deployment starts with **'Packaging services (azd package)'**; this should take only a few minutes
-18. Next, azd will switch to **'Provisioning Azure resources (azd provision)'**; it will regularly update the deployment status
-19. **Wait** for the azd deployment to complete. you see a message **SUCCESS: Your up workflow to provision and deploy to Azure completed in x minutes x seconds.**
+7. You are prompted for a **unique environment name**. Enter **srelab**
+8. You are then prompted for your Azure subscription(s). Select the **subscription** you want to use for this deployment
+9. You are prompted for the **Azure region**. Select an Azure region of your choice which support the workload scenario
+10. The deployment starts packaging the application, as well provision the Azure resources
+11. **Wait** for the azd deployment to complete. you see a message **SUCCESS: Your up workflow to provision and deploy to Azure completed in x minutes x seconds.**
 
 > **Note**: The scenario deployment could take 8-10 minutes on average
 
 > **Note**: if the deployment should fail because of regional quota limits, run 'azd down --purge --force', which will delete the resource group and all resources within. Once complete, run 'azd environment new', give a new environment name, followed by 'azd up'. To then select a different Azure region.
 
-20. Once azd deployment is complete, you can **close Azure Cloud Shell**
-21. From the Azure Portal, navigate to the new Resource Group that got created **rg-srelab** and validate the resources within (WebApp, Cosmos DB, Log Analytics workspace and a few other).
-22. Select the App Service **app-%uniquestring%**. From the **Overview** blade, navigate to **Default domain** and select the **azurewebsites.net** URL. 
-23. This opens the web app API in the browser, showing **Catalog API is running**, together with different API links
+12. Once azd deployment is complete, you can **close Azure Cloud Shell**
+13. From the Azure Portal, navigate to the new Resource Group that got created **rg-srelab** and validate the resources within (WebApp, Cosmos DB, Log Analytics workspace and a few other).
+14. Select the App Service **app-%uniquestring%**. From the **Overview** blade, navigate to **Default domain** and select the **azurewebsites.net** URL. 
+15. This opens the web app API in the browser, showing **Catalog API is running**, together with different API links
 
 ```
 - GET /health - service and Cosmos connectivity check
@@ -138,30 +85,26 @@ azd up
 - OpenAPI JSON - API schema
 ```
 
-24. Select **GET /health**; this results in a json message similar to this:
+16. Select **GET /health**; this results in a json message similar to this:
 
 ```json
 {"status":"healthy","timestamp":"2026-03-14T04:22:59.8100086Z"}
 ```
 
-25. Return to the API home page, and select **GET /products**. This shows a list of products in json format, similar to this:
+17. Return to the API home page, and select **GET /products**. This shows a list of products in json format, similar to this:
 
 ```json
 [{"id":"f8182df5-ee0e-4d72-ad96-2319a0cbe91d","name":"Wireless Keyboard","category":"Electronics","description":"Ergonomic wireless keyboard with backlight","price":79.99,"stock":150},{"id":"41ca5862-a661-4758-93c1-30b2e41137b4","name":"USB-C Monitor","category":"Electronics",
 ...}]
 ```
 
-26. Return to the API home page and select **GET /orders**. Verify that it returns four sample orders in JSON format.
+18. Return to the API home page and select **GET /orders**. Verify that it returns four sample orders in JSON format.
 
-27. This **confirms** the app is running healthy. On a fresh deployment, expect eight products and four orders. The deployment provisions both Cosmos DB containers: `products` (partition key `/category`) and `orders` (partition key `/customerId`). The app uses managed identity only for data access, validates both containers, and seeds them if empty. Startup initialization failures are retried on subsequent database requests, including `/health`; the health endpoint returns HTTP 503 if initialization or access to either container fails.
-
-> **Note**: If updating an existing deployment, rerun `azd up` to provision the missing `orders` container and deploy the updated app. Restart the app if necessary to rerun initialization. Existing data in nonempty containers is preserved.
-
-> **Note**: Sample documents use stable IDs (`sample-product-001` through `sample-product-008` and `sample-order-001` through `sample-order-004`). If initialization is interrupted during seeding, a subsequent request or app restart completes the partial sample dataset without duplicating or overwriting existing documents.
+19. This **confirms** the app is running healthy. On a fresh deployment, expect eight products and four orders. The deployment provisions both Cosmos DB containers: `products` (partition key `/category`) and `orders` (partition key `/customerId`). The app uses managed identity only for data access, validates both containers, and seeds them if empty. Startup initialization failures are retried on subsequent database requests, including `/health`; the health endpoint returns HTTP 503 if initialization or access to either container fails.
 
 ### Task 2: Simulate a failure
 
-With both the app API workload running healthy and Azure SRE Agent deployed, you are ready to break the application and simulate a failure.
+With the app API workload running healthy, you are ready to break the application and simulate a failure. 
 
 1. Navigate to the **App Service**
 2. Navigate to **Settings** and select **Identity**
@@ -203,7 +146,7 @@ In this task, you will use go through the Azure SRE Agent initial setup and conf
 15. Wait for the **Granting Permissions** step to complete successfully
 16. Back in the **context** page, select **Done and go to agent**
 
-> **Note**: There are more context options available to configure, but they go outside of the scope of this lab exercise
+> **Note**: Start with Azure resource context for this investigation. In Task 5, you add source code and DevOps context to investigate a different failure pattern.
 
 ### Task 4: Using Azure SRE Agent to investigate, triage, troubleshoot and mitigate reliability
 
@@ -347,6 +290,113 @@ Yes, go ahead and assist me with fixing this problem using the described steps
 
 26. Select **GET /products**, which should look the product details in json format, **confirming the app's reliability is restored and working successfully** 
 
+### Task 5: Connect source code and validate GitHub incident tracking
+
+In this task, you connect the API source code to Azure SRE Agent and validate that the agent can create and update a GitHub issue. The issue is an incident record, not an incident trigger: Azure Monitor or your chat prompt starts the investigation. No GitHub Actions configuration is required.
+
+1. **Confirm** that Tasks 1-4 are complete. Open `GET /health`, `GET /products` and `GET /orders`. All three should return HTTP 200, with `status: healthy` from `/health`. Do not continue while the identity incident is unresolved.
+2. In **GitHub**, create a **fork** of [MicrosoftLearning/mslearn-devops](https://github.com/MicrosoftLearning/mslearn-devops) in your own account. Under **Settings / General / Features**, enable **Issues** if it is disabled. Use this fork for lab incident records, not the MicrosoftLearning repository.
+3. In **Azure SRE Agent / srelabagent**, navigate to **Build + setup / Context / Code access**, select **GitHub**, then select **Add repository**.
+4. Choose **OAuth**, sign in, and authorize access to your fork. Select your fork's repository, then **Save**. Wait for its connection and sync status to be successful. The connected account needs source read access and permission to create, comment on and update issues in your fork.
+
+> **Note**: The **Code access** connection supports both source context and GitHub issue operations when its account or token has the required permissions. 
+
+5. Set the investigation chat's run mode to **Review**. Enter the following prompt, replacing `<YOUR-GITHUB-USER>`:
+
+```text
+This is a disposable lab, not production. Our catalog API is the App Service
+in rg-srelab and its source is <YOUR-GITHUB-USER>/mslearn-devops under
+sre-agent-src/src/CatalogApi. Read CosmosDbService.cs and explain the /orders
+query and managed identity authentication. List recent issues in this fork.
+Do not modify code, Azure resources or issues yet.
+```
+
+6. **Inspect** the response. The agent should identify the orders query and list issues, or confirm that the fork has no issues. Resolve repository read or issue access failures before proceeding.
+7. Validate the **write path** with this prompt:
+
+```text
+Create one issue in <YOUR-GITHUB-USER>/mslearn-devops titled
+"[SRE lab validation] Incident tracking connectivity check".
+Its body must state that this is a Code access connection test, there is no active incident,
+and no Azure changes are required. Use only a title and body; do not add labels
+or assignees. Show the proposed action for approval and return the created URL.
+```
+
+8. **Review** the target repository and content, then **approve** the action. Open the returned URL in GitHub and verify that the issue actually exists with the expected title and body. A generated issue draft or chat confirmation alone is not sufficient.
+9. Ask the agent to add a comment **Code access validation succeeded; no outage was simulated**, then close that same test issue. Approve the proposed updates and verify the comment and **Closed** state in GitHub.
+
+> **Note**: This preflight proves issue creation and updates through **SRE Agent's Code access connection**, rather than through a separate GitHub CLI login. If either operation fails, resolve the connected account's permissions or approval settings before continuing. 
+
+### Task 6: Configure and validate alert-driven investigation
+
+In this task, you configure **Azure Monitor incident integration**, **custom agents**, and **response plans**, then validate the configuration with a temporary application setting change. You generate a bounded set of HTTP 500 responses, verify alert-driven investigation, and restore the healthy application without deploying code or changing identities. If subscription-level monitoring permissions are not available, obtain administrator assistance before continuing.
+
+1. In **Azure SRE Agent**, select **Incidents / Connect an incident platform**, choose **Azure Monitor**, and complete the wizard with your administrator.
+2. **Validate** that the agent's managed identity has the required **Monitoring Contributor** assignment on the subscription being scanned. This scanner permission is broader than the workload's resource-group Reader access; use a lab subscription or obtain explicit administrator approval.
+3. Navigate to **Build + setup / Workflows / Agent Canvas** (shown as **Builder / Agent Canvas** in some portal versions). Select **Create / Custom Agent**.
+4. Name the agent **catalog-incident-investigator**. For **Instructions**, enter:
+
+```text
+Investigate HTTP 5xx alerts only for the catalog App Service in rg-srelab.
+Check /health, /products and /orders separately. Correlate Application Insights
+exceptions and failed dependencies with source in <YOUR-GITHUB-USER>/mslearn-devops.
+Read CosmosDbService.cs and compare the configured container names with the
+existing Cosmos DB containers before proposing a fix.
+Report evidence, impact and a mitigation for approval. Search for an existing
+issue for this incident before proposing a new one. Request approval before
+creating or updating its GitHub issue. The operator restores any approved
+application setting changes in the Azure portal.
+Never delete containers, change data, enable key authentication or broaden RBAC.
+```
+
+5. Replace `<YOUR-GITHUB-USER>`, then ensure the following **Built-in tools** are available to the custom agent. Use the exact names in the tool picker:
+
+| Category | Tool | Purpose in this exercise |
+| -------- | ---- | ------------------------ |
+| Azure Operation | **GetArmResourceAsJson** | Inspect the App Service and Cosmos DB resource configuration |
+| Azure Operation | **RunAzCliReadCommands** | Read resource state, identity assignments and recent configuration changes |
+| Log Query | **QueryAppInsightsByResourceId** | Query API requests, exceptions and failed dependencies in the lab Application Insights resource |
+| Log Query | **QueryLogAnalyticsByResourceId** | Query telemetry in the lab Log Analytics workspace |
+| Log Query | **ListAvailableMetrics** | Discover the App Service's available metrics |
+| Log Query | **GetMetricTimeSeriesElementsForAzureResource** | Inspect HTTP 5xx metrics around the incident time |
+| DevOps | **FetchGithubIssues** | Find an existing incident issue before creating a duplicate |
+| DevOps | **FetchGithubIssue** | Read the incident issue and verify its state |
+| DevOps | **FetchGithubIssueComments** | Read the investigation and mitigation history |
+| DevOps | **CreateGithubIssue** | Create the incident record with approval |
+| DevOps | **CreateGithubIssueComment** | Record evidence, mitigation approval and recovery results |
+| DevOps | **UpdateGithubIssue** | Update the incident details and close the issue after recovery verification |
+
+   **Save** the custom agent. In the **Test playground**, ask it to inspect the lab App Service, query requests and exceptions from the last 15 minutes, and list issues in your fork without making changes. Verify that the tool cards show the selected resource-read, telemetry-query and issue-read tools returning results for your lab resources and repository. A successful query with no recent exceptions is valid; a permission or tool-availability error must be resolved before continuing.
+6. Select **Incidents / Triggers & response plans / Create a response plan**. Name it **catalog-http5xx**, select **Severity = Sev2 / Warning**, and set **Title contains** to the exact lab HTTP alert rule name, **alert-http5xx-%uniquestring%**. Select **catalog-incident-investigator** as the response subagent.
+7. Explicitly select **Review**, not Autonomous, for the autonomy level. **Save** and enable the plan. If an existing quickstart plan overlaps this filter, turn that plan off for the exercise and record its previous state.
+8. In **Azure portal / Monitor / Alerts / Alert rules**, inspect the existing **alert-http5xx-%uniquestring%** rule. It evaluates every minute and fires when total HTTP 5xx responses are **greater than 10** over **5 minutes**. Keep the existing threshold. Confirm the connector is connected and the response plan is enabled in **Review** mode. 
+
+> **Note**: Azure Monitor alert ingestion uses a scanner; an action group is not required for this integration. Confirm that the alert actually fires before expecting an SRE Agent incident. Scanning and telemetry ingestion introduce latency, and repeated alerts may be consolidated into one thread. See [Azure Monitor alerts](https://learn.microsoft.com/azure/sre-agent/azure-monitor-alerts) and [Incident response plans](https://learn.microsoft.com/azure/sre-agent/incident-response-plans).
+
+9. **Confirm** that `/health`, `/products` and `/orders` are healthy before starting the test. Use only the disposable lab App Service in **rg-srelab**.
+10. In the **Azure portal**, open the lab **App Service / Settings / Environment variables**. Find **COSMOS_ORDERS_CONTAINER_NAME** and **record its current value**, normally **orders**. Change it to **srelab-missing-orders**, a container name that does not exist in the lab database, and **Apply** the change. Wait for the app to restart.
+
+> **Note**: This simulates an application configuration failure, not a Cosmos DB outage. Do not create or delete any containers, disable the managed identity, or change RBAC. Keep the original setting value so you can restore it even if the investigation fails. If the setting was absent, add it for the test and remove it during recovery.
+
+11. From **App Service / Overview / Default domain**, open the API and select **GET /orders**. Confirm that it returns **HTTP 500**. Both `/products` and `/orders` may fail because initialization validates both containers; `/health` should return **HTTP 503**. The home page can still return HTTP 200.
+12. In **Azure Cloud Shell / Bash**, set `APP_URL` to the App Service's default domain, including `https://` and without a trailing slash. Generate **20** requests, then stop:
+
+```bash
+APP_URL="https://<YOUR-APP-DEFAULT-DOMAIN>"
+for i in $(seq 1 20); do
+  curl -sS --max-time 10 -o /dev/null \
+    -w "HTTP %{http_code}\n" "$APP_URL/orders"
+  sleep 2
+done
+```
+
+   **Validate** that the requests return HTTP 500. Twenty failing requests exceed the alert's **greater than 10** threshold within the **5-minute** window. If requests return another status or a connection error, inspect the application state before repeating the bounded test.
+
+13. Wait a few minutes, then navigate to **Azure portal / Monitor / Alerts**. Find **alert-http5xx-%uniquestring%** for the lab App Service and verify its **Monitor condition** is **Fired**. Record the alert time.
+14. In **Azure SRE Agent / Incidents**, open the investigation for that alert. Verify that it uses **catalog-incident-investigator** through the **catalog-http5xx** response plan. Review the endpoint, telemetry and configuration evidence. The investigation should distinguish the missing configured container from the earlier managed identity failure.
+
 ## Summary
 
 In this exercise, you applied traditional SRE principles to validate the reliability of a web app workload. You learned how to deploy Azure SRE Agent, and how to configure agent context. Next, you used natural language prompts, to trigger the agent. Using AI skills, in combination with **human-in-the-loop** approvals, Azure SRE Agent assisted with the root-cause investigation and analysis, as well as running the necessary steps to **mitigate** the problem. All this with detailed feedback.
+
+You then extended the control loop into **agentic SRE**: you connected repository context, validated GitHub issue creation and updates, and configured Azure Monitor incident routing to a custom agent in Review mode. You tested the routing with a temporary container-name setting change, verified the fired alert and custom-agent investigation, and restored and verified the healthy application.
