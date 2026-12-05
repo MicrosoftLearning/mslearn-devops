@@ -61,38 +61,49 @@ sanitized telemetry metadata only.
 
 ## Task 1: Prepare your local repository
 
+The lab guide stays in **mslearn-devops**. Clone the separate application
+repository, then publish that clone to your chosen platform for feedback.
+
+1. In **VS Code**, open an integrated PowerShell terminal in an unused parent
+   directory. Run:
+
+   ```powershell
+   git clone --branch main --single-branch https://github.com/MicrosoftLearning/EShopOnWebDN11.git eshop-observability-lab
+   Set-Location eshop-observability-lab
+   git remote rename origin upstream
+   code .
+   ```
+
 1. Prepare your repository using **one** Microsoft DevOps platform option of choice:
 
    - **GitHub:** Create an empty repository named **eshop-observability-lab**.
-     In the VS Code PowerShell terminal, run the following in an unused parent
-     directory, replacing `YOUR-OWNER`:
+     In the cloned repository's VS Code PowerShell terminal, replace
+     `YOUR-OWNER` and run:
 
      ```powershell
-     git clone --branch main --single-branch https://github.com/MicrosoftLearning/mslearn-devops.git eshop-observability-lab
-     Set-Location eshop-observability-lab
-     git remote rename origin upstream
      git remote add origin https://github.com/YOUR-OWNER/eshop-observability-lab.git
      git push --set-upstream origin main
-     code .
      ```
 
-   - **Azure DevOps:** Create a project named **eshop-observability-lab**.
-     In **Repos > Files > Import repository**, import
-     `https://github.com/MicrosoftLearning/mslearn-devops.git`.
-     Select **Clone**, copy your repository's HTTPS URL, then run in an unused
-     parent directory in the VS Code PowerShell terminal:
+   - **Azure DevOps:** Create a private Git project named
+     **eshop-observability-lab** and leave its repository empty.
+     In **Repos > Files**, copy your repository's HTTPS URL. In the cloned
+     repository's VS Code PowerShell terminal, replace
+     `YOUR-REPOSITORY-HTTPS-URL` and run:
 
      ```powershell
-     git clone YOUR-REPOSITORY-HTTPS-URL eshop-observability-lab
-     Set-Location eshop-observability-lab
-     code .
+     git remote add origin YOUR-REPOSITORY-HTTPS-URL
+     git push --set-upstream origin main
      ```
 
-1. In the **VS Code terminal**, create a working branch and enter the sample:
+     In **Repos > Branches**, confirm `main` is the default branch; set it
+     as default if needed.
+
+1. Check `eShopOnWeb.sln`, `azure.yaml`, `src`, `infra` and `observability`
+   are at the repository root. In the **VS Code terminal**, create a working branch:
 
    ```powershell
    git switch -c observability-lab
-   Set-Location EShopOnWebDN11
    dotnet --version
    docker info --format '{{.OSType}}'
    azd version
@@ -168,7 +179,7 @@ that telemetry has arrived.
    `AppRequests`, `AppDependencies` and `AppTraces`, not the resource-context
    `requests`, `dependencies` and `traces` names.
 
-1. In **VS Code**, open `EShopOnWebDN11\observability\chat-outcomes.kql`.
+1. In **VS Code**, open `observability\chat-outcomes.kql`.
    Copy its query into **Logs**, replace `YOUR-ENVIRONMENT` with
    `eshop-observe`, and run it.
 1. Locate a **completed** `eshop-web` operation. Verify a completed
@@ -377,9 +388,9 @@ incident unresolved and inspect the actual error.
 1. In the **VS Code terminal**, create your runbook from the supplied template:
 
    ```powershell
-   New-Item ..\docs -ItemType Directory -Force | Out-Null
-   Copy-Item .\observability\runbook-template.md ..\docs\observability-runbook.md
-   code ..\docs\observability-runbook.md
+   New-Item .\docs -ItemType Directory -Force | Out-Null
+   Copy-Item .\observability\runbook-template.md .\docs\observability-runbook.md
+   code .\docs\observability-runbook.md
    ```
 
 1. In **Copilot Chat > Agent mode**, explicitly ask it to update **only**
@@ -408,7 +419,7 @@ incident unresolved and inspect the actual error.
    document to your repository:
 
    ```powershell
-   git add -- ..\docs\observability-runbook.md
+   git add -- .\docs\observability-runbook.md
    git --no-pager diff --cached
    git commit -m "document verified chat observability and recovery"
    git push --set-upstream origin observability-lab

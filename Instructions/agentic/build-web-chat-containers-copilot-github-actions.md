@@ -33,7 +33,7 @@ You need:
 - GitHub access to create a repository, run Actions and open pull requests.
 - Available Ubuntu hosted-runner capacity.
 - Git, VS Code, PowerShell and Copilot Chat/Agent access.
-- The published mslearn-devops source containing EShopOnWebDN11.
+- The [EShopOnWebDN11 sample repository](https://github.com/MicrosoftLearning/EShopOnWebDN11).
 
 Use VS Code for edits, Copilot and Git commands. Use GitHub in your browser
 for repository settings, workflow runs and pull requests.
@@ -42,11 +42,14 @@ for repository settings, workflow runs and pull requests.
 
 ## Task 1: Clone the source and create your repository
 
+The lab guide stays in **mslearn-devops**. Clone the separate application
+repository for all source edits and workflow runs in this lab.
+
 1. In **VS Code**, open an integrated PowerShell terminal in an unused parent
    directory. Run:
 
    ```powershell
-   git clone --branch main --single-branch https://github.com/MicrosoftLearning/mslearn-devops.git eshop-build-github-lab
+   git clone --branch main --single-branch https://github.com/MicrosoftLearning/EShopOnWebDN11.git eshop-build-github-lab
    Set-Location eshop-build-github-lab
    git remote rename origin upstream
    code .
@@ -62,7 +65,8 @@ for repository settings, workflow runs and pull requests.
    git push --set-upstream origin main
    ```
 
-1. Confirm `origin` points to your repository and `EShopOnWebDN11` is present.
+1. Confirm `origin` points to your repository and `eShopOnWeb.sln`, `src` and
+   `global.json` are at the repository root.
 
 **Expected result:** Your repository is open in VS Code.
 
@@ -95,13 +99,13 @@ does not deploy to Azure.
              persist-credentials: false
          - uses: actions/setup-dotnet@v5
            with:
-             global-json-file: EShopOnWebDN11/global.json
+             global-json-file: global.json
          - uses: actions/setup-node@v4
            with:
              node-version: '22'
          - name: Restore, build and test Web and Chat
            shell: pwsh
-           working-directory: EShopOnWebDN11
+           working-directory: .
            run: |
              $ErrorActionPreference = 'Stop'
              $PSNativeCommandUseErrorActionPreference = $true
@@ -111,7 +115,7 @@ does not deploy to Azure.
              node --test tests/JavaScript/catalog-chat.test.cjs
          - name: Publish Web and Chat
            shell: pwsh
-           working-directory: EShopOnWebDN11
+           working-directory: .
            run: |
              $ErrorActionPreference = 'Stop'
              $PSNativeCommandUseErrorActionPreference = $true
@@ -158,12 +162,12 @@ does not deploy to Azure.
    Check the output is `feature/copilot-docker-ci`. Do not create a folder
    with that name.
 1. Open **Copilot Chat > Ask**. Attach the workflow and
-   `EShopOnWebDN11/src/ChatApi/Dockerfile`. Enter:
+   `src/ChatApi/Dockerfile`. Enter:
 
    ```text
    Add Docker packaging to the existing ci job after Publish Web and Chat
    and before artifact upload.
-   Use the runtime-only Dockerfile EShopOnWebDN11/src/ChatApi/Dockerfile.
+   Use the runtime-only Dockerfile src/ChatApi/Dockerfile.
    Build context: $env:BUILD_OUTPUT/ChatApi.
    Build with --pull --platform linux/amd64 and tag eshop-chat:${{ github.run_id }}.
    Save the image as $env:BUILD_OUTPUT/ChatApi.tar.
@@ -199,7 +203,7 @@ does not deploy to Azure.
      run: |
        $ErrorActionPreference = 'Stop'
        $PSNativeCommandUseErrorActionPreference = $true
-       docker build --pull --platform linux/amd64 --file EShopOnWebDN11/src/ChatApi/Dockerfile --tag "eshop-chat:${{ github.run_id }}" "$env:BUILD_OUTPUT/ChatApi"
+       docker build --pull --platform linux/amd64 --file src/ChatApi/Dockerfile --tag "eshop-chat:${{ github.run_id }}" "$env:BUILD_OUTPUT/ChatApi"
    - name: Save Chat image
      shell: pwsh
      run: |
@@ -228,7 +232,7 @@ BuildOutput.
 ## Task 4: Diagnose a Docker build error
 
 1. Back in **VS Code**, change only the Dockerfile path in the Docker build
-   command to `EShopOnWebDN11/src/ChatApi/Dockerfile-Missing`.
+   command to `src/ChatApi/Dockerfile-Missing`.
 1. Commit and push the change from the integrated terminal.
 1. In **GitHub > Actions**, run the workflow on `feature/copilot-docker-ci`.
    Open the failed Docker step and copy its relevant error lines.
@@ -243,7 +247,7 @@ BuildOutput.
 
 1. Check the diagnosis against the actual Dockerfile path. Switch **Copilot
    Chat** to **Agent** and ask it to restore
-   `EShopOnWebDN11/src/ChatApi/Dockerfile` in the workflow only, without running
+   `src/ChatApi/Dockerfile` in the workflow only, without running
    commands or changing other inputs.
 1. Inspect, commit and push the fix. Run the feature-branch workflow again
    in **GitHub Actions** and confirm success.
@@ -254,7 +258,9 @@ BuildOutput.
 
 1. In **VS Code > Copilot Chat > Agent**, ask Copilot to update only the
    workflow's `on` section: add a `push` trigger for `main`, filtered to
-   `EShopOnWebDN11/**` and this workflow file. Keep `workflow_dispatch` and
+   application/test sources (`src/**`, `tests/**`), the solution, SDK and
+   build configuration (`*.sln`, `global.json`, `**/*.props`, `**/*.targets`,
+   `.editorconfig`) and this workflow file. Keep `workflow_dispatch` and
    all build steps. Do not let Agent run commands, commit or push.
 1. In **Source Control**, check that the updated `on` section matches this
    example. If needed, replace only that section with:
@@ -266,7 +272,13 @@ BuildOutput.
        branches:
          - main
        paths:
-         - 'EShopOnWebDN11/**'
+         - 'src/**'
+         - 'tests/**'
+         - '*.sln'
+         - 'global.json'
+         - '**/*.props'
+         - '**/*.targets'
+         - '.editorconfig'
          - '.github/workflows/eshop-build-lab.yml'
    ```
 
