@@ -32,30 +32,45 @@ You need:
 - Azure DevOps access to create a private project, pipeline and pull requests.
 - Available Ubuntu hosted-agent capacity.
 - Git, VS Code, PowerShell and Copilot Chat/Agent (paid subscription) access.
-- The published mslearn-devops repo as source containing EShopOnWebDN11.
+- The [EShopOnWebDN11 sample repository](https://github.com/MicrosoftLearning/EShopOnWebDN11).
 
 Use VS Code for edits, Copilot and Git commands. Use Azure DevOps in your
 browser for repository settings, pipeline runs and pull requests.
 
 ## Exercise 1: Establish the traditional build flow
 
-## Task 1: Import the sample into Azure Repos and clone your lab repository
+## Task 1: Clone the sample and create your Azure Repos repository
+
+The lab guide stays in **mslearn-devops**. Clone the separate application
+repository for all source edits and pipeline runs in this lab.
+
+1. In **VS Code**, open an integrated PowerShell terminal in an unused parent
+   directory. Run:
+
+   ```powershell
+   git clone --branch main --single-branch https://github.com/MicrosoftLearning/EShopOnWebDN11.git eshop-build-ado-lab
+   Set-Location eshop-build-ado-lab
+   git remote rename origin upstream
+   code .
+   ```
 
 1. In **Azure DevOps in your browser**, create a private Git project named
    **eshop-build-ado-lab**.
-1. Open **Repos > Files > Import a repository**. Import
-   `https://github.com/MicrosoftLearning/mslearn-devops.git` without authentication.
-1. Check that `main` contains `EShopOnWebDN11` and is the default branch.
-1. Select **Repos > Files > Clone > Clone in VS Code**. Open the clone in
-   an unused local folder.
-1. In **VS Code > Terminal > PowerShell**, run:
+1. Leave the repository empty: do not initialize a README or import another
+   repository. In **Repos > Files**, copy its HTTPS URL.
+1. In **VS Code > Terminal > PowerShell**, replace `YOUR-REPOSITORY-HTTPS-URL`
+   with that Azure Repos URL and run:
 
    ```powershell
+   git remote add origin YOUR-REPOSITORY-HTTPS-URL
    git remote -v
-   git switch main
-   git pull --ff-only
+   git push --set-upstream origin main
    git status --short
    ```
+
+1. In **Azure DevOps > Repos > Branches**, confirm `main` is the default
+   branch; set it as default if needed. Check `eShopOnWeb.sln`, `src` and
+   `global.json` are at the repository root.
 
 ## Task 2: Create and run CI for Web and Chat
 
@@ -73,7 +88,7 @@ task.
    pool:
      vmImage: ubuntu-latest
    variables:
-     sampleRoot: '$(Build.SourcesDirectory)/EShopOnWebDN11'
+     sampleRoot: '$(Build.SourcesDirectory)'
    stages:
    - stage: CI
      jobs:
@@ -144,7 +159,7 @@ task.
    Check the output is `feature/copilot-docker-ci`. Do not create a folder
    with that name.
 1. Open **Copilot Chat > Ask**. Attach
-   `EShopOnWebDN11/src/ChatApi/Dockerfile` and `.ado/eshop-build-lab.yml`. Enter:
+   `src/ChatApi/Dockerfile` and `.ado/eshop-build-lab.yml`. Enter:
 
    ```text
    Add a Docker@2 build task in the existing CI job, after Publish Web
@@ -240,7 +255,8 @@ You used real logs and Copilot assistance to repair a Docker configuration error
 
 1. In **VS Code > Copilot Chat**, on the existing feature branch,
    ask Copilot to propose a top-level `trigger` restricted to pushes to `main`
-   affecting `EShopOnWebDN11/*` or `.ado/eshop-build-lab.yml`. Preserve required
+   affecting `src/*`, `tests/*`, `*.sln`, `global.json`, `**/*.props`,
+   `**/*.targets`, `.editorconfig` or `.ado/eshop-build-lab.yml`. Preserve required
    build steps. Inspect the change in **Source
    Control**, then commit and push the pipeline update from the integrated
    PowerShell terminal.

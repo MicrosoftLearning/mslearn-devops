@@ -60,11 +60,14 @@ secrets in YAML or Copilot prompts. Use only dedicated lab resources.
 
 ## Task 1: Clone the source and create your repository
 
+The lab guide stays in **mslearn-devops**. Clone the separate application
+repository for all source edits and workflow runs in this lab.
+
 1. In **VS Code**, open an integrated PowerShell terminal in an unused parent
    directory. Run:
 
    ```powershell
-   git clone --branch main --single-branch https://github.com/MicrosoftLearning/mslearn-devops.git eshop-release-github-lab
+   git clone --branch main --single-branch https://github.com/MicrosoftLearning/EShopOnWebDN11.git eshop-release-github-lab
    Set-Location eshop-release-github-lab
    git remote rename origin upstream
    code .
@@ -80,7 +83,8 @@ secrets in YAML or Copilot prompts. Use only dedicated lab resources.
    git push --set-upstream origin main
    ```
 
-1. Check `origin` is your repository and `EShopOnWebDN11` is present.
+1. Check `origin` is your repository and `eShopOnWeb.sln`, `src`, `infra` and
+   `.github` are at the repository root.
 
 **Expected result:** Your lab repository is open in VS Code.
 
@@ -95,14 +99,18 @@ In this task, run CI only; you will split `cd` into `web` and `chat` later.
 
    ```powershell
    New-Item -ItemType Directory -Path .github\workflows -Force | Out-Null
-   Copy-Item EShopOnWebDN11\.github\workflows\eshoponweb-chat-cicd.yml .github\workflows\eshoponweb-release-lab.yml
+   Copy-Item .github\workflows\eshoponweb-chat-cicd.yml .github\workflows\eshoponweb-release-lab.yml
+   (Get-Content .github\workflows\eshoponweb-release-lab.yml -Raw).Replace(
+       'name: eShop .NET 11 Web and Foundry Chat',
+       'name: eShop .NET 11 Web and Foundry Chat - release lab'
+   ) | Set-Content .github\workflows\eshoponweb-release-lab.yml
    git add -- .github\workflows\eshoponweb-release-lab.yml
    git --no-pager diff --cached
    git commit -m "Add supplied release workflow"
    git push origin main
    ```
 
-1. In **GitHub > Actions**, select **eShop .NET 11 Web and Foundry Chat**
+1. In **GitHub > Actions**, select **eShop .NET 11 Web and Foundry Chat - release lab**
    and **Run workflow**.
    Select `main` and leave **deploy unchecked**.
 1. Check CI succeeds, **Course** is published and deployment jobs are skipped.
@@ -171,7 +179,7 @@ In this task, run CI only; you will split `cd` into `web` and `chat` later.
    $registrationName = Read-Host "Unique Chat API registration name (letters, numbers, hyphens)"
    az login --tenant $tenantId
    az account set --subscription $subscriptionId
-   .\EShopOnWebDN11\scripts\New-ChatApiRegistration.ps1 -DisplayName $registrationName -TenantId $tenantId
+   .\scripts\New-ChatApiRegistration.ps1 -DisplayName $registrationName -TenantId $tenantId
    ```
 
    The helper creates a separate single-tenant API registration with v2 access
@@ -238,8 +246,8 @@ credentials, separate Chat API registration, variables and Chat approval are con
 
    Check the output is `feature/web-then-chat`.
 1. Open **Copilot Chat > Ask**. Attach the lab workflow,
-   `EShopOnWebDN11/scripts/Deploy-Course.ps1` and
-   `EShopOnWebDN11/infra/chat-foundation.bicep`. Enter:
+   `scripts/Deploy-Course.ps1` and
+   `infra/chat-foundation.bicep`. Enter:
 
    ```text
    Modify only .github/workflows/eshoponweb-release-lab.yml.
@@ -345,7 +353,7 @@ credentials, separate Chat API registration, variables and Chat approval are con
 
 ## Task 5: Deploy Web, then approve Chat
 
-1. In **GitHub > Actions > eShop .NET 11 Web and Foundry Chat > Run workflow**,
+1. In **GitHub > Actions > eShop .NET 11 Web and Foundry Chat - release lab > Run workflow**,
    select `main`.
    Check **deploy** and leave **useExistingFoundry unchecked**.
 1. Check CI, infrastructure and web succeed. Copy the Web URL from its task log.
@@ -401,5 +409,5 @@ In this lab, you:
 
 - [GitHub deployment environments](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments)
 - [Authenticate GitHub Actions to Azure with OIDC](https://learn.microsoft.com/azure/developer/github/connect-from-azure-openid-connect)
-- [Chat API registration helper](../../EShopOnWebDN11/scripts/New-ChatApiRegistration.ps1)
-- [Supplied release workflow](../../EShopOnWebDN11/.github/workflows/eshoponweb-chat-cicd.yml)
+- [Chat API registration helper](https://github.com/MicrosoftLearning/EShopOnWebDN11/blob/main/scripts/New-ChatApiRegistration.ps1)
+- [Supplied release workflow](https://github.com/MicrosoftLearning/EShopOnWebDN11/blob/main/.github/workflows/eshoponweb-chat-cicd.yml)
