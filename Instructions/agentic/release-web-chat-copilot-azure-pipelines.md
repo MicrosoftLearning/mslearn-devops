@@ -42,7 +42,8 @@ You need:
   Administrator**, or **Owner**, on the lab resource group, plus Microsoft
   Entra permissions to create app registrations and service principals.
   Subscription-wide Owner access is not required for the manual setup.
-- An authorized reviewer for the Chat environment.
+- Permission to configure and approve the Chat environment using your Azure
+  DevOps account.
 
 This lab uses **OIDC workload identity federation with Microsoft Entra ID**.
 The pipeline authenticates as a dedicated service principal without a client
@@ -298,13 +299,14 @@ to the lab resource group.
 
    These environments track deployments and control pipeline access. Web uses
    **Training** without an approval check; Chat uses **Training-Chat** with an
-   approval check so that Web can deploy before a reviewer approves Chat.
+   approval check so that Web can deploy before you approve Chat.
    **Resource: None** is appropriate because the pipeline deploys through the
    Azure service connection, not an environment's registered VM or Kubernetes
    resource.
 1. Open **Training-Chat > Approvals and checks**, select **+ > Approvals**,
-   add the authorized reviewer, and select **Create**. Leave **Training**
-   without an approval check.
+   add your Azure DevOps account as the approver, and keep **Allow approvers
+   to approve their own runs** enabled for this lab. Select **Create**.
+   Leave **Training** without an approval check.
 1. Back in the **VS Code terminal**, commit the configured values:
 
    ```powershell
@@ -519,11 +521,13 @@ code-generation or script-insertion step.
    `main`, check **deploy**, and leave **useExistingFoundry unchecked**.
 1. Check CI, Infrastructure and Web succeed. Open the Web task log and copy
    the printed Web URL.
-1. Open that URL in your **browser**. Check the catalog loads and chat is disabled.
-1. Navigate back to **Azure DevOps**. Ask the authorized reviewer to approve
-   the waiting **Training-Chat** deployment.
+1. Open that URL in your **browser**. Validate that the eShopOnWeb retail site
+   is live and you can browse the product catalog.
+1. Navigate back to **Azure DevOps** and use your Azure DevOps account to
+   approve the waiting **Training-Chat** deployment.
 1. Check the Chat stage completes successfully, including **Verify**.
-1. Refresh the **Web page**, open Chat and enter:
+1. Refresh the **Web page**. The **Ask the catalog assistant** link should now
+   appear in the header. Select it to open Chat and enter:
 
    ```text
    Recommend a catalog mug costing less than 10 and give its price.
@@ -533,6 +537,9 @@ code-generation or script-insertion step.
 1. If a stage fails, copy the relevant error to **VS Code > Copilot Chat >
    Ask**, request a focused diagnosis, inspect the fix and rerun. Do not
    bypass tests, authentication or approval.
+   If the fix changes application code or a deployment script, commit and
+   merge it, then start a **new pipeline run** so CI publishes an updated
+   **Course** artifact. Retrying a job in the old run still uses the old artifact.
 
 **Expected result:** Web and catalog chat are deployed and usable.
 
