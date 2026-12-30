@@ -93,26 +93,26 @@ If you don't already have an Azure DevOps Project, follow these steps:
 
 1. **Clone** the forked MSLearn-devops repo from the pre-lab setup step 1 to your local machine. 
 
-```powershell
-git clone https://github.com/<your Github Account>/mslearn-devops.git
-```
+   ```powershell
+   git clone https://github.com/<your Github Account>/mslearn-devops.git
+   ```
 
 1. Navigate into the cloned **mslearn-devops** folder on your local machine
 
-```powershell
-cd .\mslearn-devops
+   ```powershell
+   cd .\mslearn-devops
 
-```
+   ```
 
 1. Execute the **Import-EShopWorkItems.ps1** PowerShell script, to populate Azure Boards with realistic work items (Epics, Features, User Stories, Bugs). 
 
-> **Note**: The script will prompt for your Azure DevOps credentials, as well as the organization and project to use for the import. It relies on the [Azure CLI extension for Azure DevOps](https://learn.microsoft.com/cli/azure/devops?view=azure-cli-latest), which will get installed if not already set up on your machine.
+   > **Note**: The script will prompt for your Azure DevOps credentials, as well as the organization and project to use for the import. It relies on the [Azure CLI extension for Azure DevOps](https://learn.microsoft.com/cli/azure/devops?view=azure-cli-latest), which will get installed if not already set up on your machine.
 
-```powershell
-.\Import-EShopWorkItems.ps1
+   ```powershell
+   .\Import-EShopWorkItems.ps1
 
-```
-> **Note**: This scripts uses [PowerShell 7](https://learn.microsoft.com/en-us/powershell/scripting/install/install-powershell?view=powershell-7.5). Run the PowerShell install for your system if the script should error when launched.
+   ```
+   > **Note**: This scripts uses [PowerShell 7](https://learn.microsoft.com/en-us/powershell/scripting/install/install-powershell?view=powershell-7.5). Run the PowerShell install for your system if the script should error when launched.
 
 ## Step 6: Verify Azure Boards work items after import
 1. Navigate to **Boards → Backlogs**
@@ -148,46 +148,46 @@ Before delegating work to Copilot's coding agent, use **GitHub Copilot Chat** to
 1. In the **Copilot Chat** window, select **all repositories** and select **<your_GitHub_Account>/mslearn-devops**
 1. **Copy** the following prompt into the chat window, allowing Copilot to **identify Copilot-ready work items** 
 
-```
-I have the following work items in my Sprint 1 backlog:
-- Bug: "Search results showing out-of-stock items" - needs to filter/badge out-of-stock products
-- Bug: "Product images not loading on slow connections" - lazy loading and placeholders needed
-- Task: "Create product filter UI components" - React/Razor filter components
-- Task: "Set up Elasticsearch for product search" - infrastructure setup
+   ```
+   I have the following work items in my Sprint 1 backlog:
+   - Bug: "Search results showing out-of-stock items" - needs to filter/badge out-of-stock products
+   - Bug: "Product images not loading on slow connections" - lazy loading and placeholders needed
+   - Task: "Create product filter UI components" - React/Razor filter components
+   - Task: "Set up Elasticsearch for product search" - infrastructure setup
 
-Which of these are good candidates for GitHub Copilot coding agent delegation? 
-Consider: code complexity, clarity of requirements, and need for external resources.
-```
+   Which of these are good candidates for GitHub Copilot coding agent delegation?
+   Consider: code complexity, clarity of requirements, and need for external resources.
+   ```
 
-**Expected Copilot Response**: Copilot should recommend the bugs and UI task as good candidates (clear, code-focused) while noting the Elasticsearch task may require infrastructure access and manual steps. Note that the response reflects several of the Azure DevOps work items, thanks to the Azure Boards integration.
+   **Expected Copilot Response**: Copilot should recommend the bugs and UI task as good candidates (clear, code-focused) while noting the Elasticsearch task may require infrastructure access and manual steps. Note that the response reflects several of the Azure DevOps work items, thanks to the Azure Boards integration.
 
 1. Next, use Copilot Chat to **help write detailed acceptance criteria** for a work item, using the following prompt:
 
-```
-I have a bug titled "Search results showing out-of-stock items" with this description:
-"Search results include products that are out of stock without indication"
+   ```
+   I have a bug titled "Search results showing out-of-stock items" with this description:
+   "Search results include products that are out of stock without indication"
 
-Help me expand this into detailed acceptance criteria suitable for an AI coding agent. 
-Include:
-- Clear requirements with checkboxes
-- Technical hints (file names, classes if you can infer from an ASP.NET Core e-commerce app)
-- Testing requirements
-```
+   Help me expand this into detailed acceptance criteria suitable for an AI coding agent.
+   Include:
+   - Clear requirements with checkboxes
+   - Technical hints (file names, classes if you can infer from an ASP.NET Core e-commerce app)
+   - Testing requirements
+   ```
 
-**Analyze the output**: Validate Copilot's suggested acceptance criteria and its level of detail, including the requested checkboxes and requirements.
+   **Analyze the output**: Validate Copilot's suggested acceptance criteria and its level of detail, including the requested checkboxes and requirements.
 
 1. Now, you will use Copilot Chat to **decompose a larger user story** into smaller, delegatable tasks:
 
-```
-I have a user story: "Add social login options (Google, Facebook, Apple)"
+   ```
+   I have a user story: "Add social login options (Google, Facebook, Apple)"
 
-For an ASP.NET Core application using ASP.NET Identity, break this down into:
-1. Individual tasks that could each be delegated to Copilot coding agent
-2. Suggested order of implementation
-3. Any tasks that should NOT be delegated to AI (and why)
-```
+   For an ASP.NET Core application using ASP.NET Identity, break this down into:
+   1. Individual tasks that could each be delegated to Copilot coding agent
+   2. Suggested order of implementation
+   3. Any tasks that should NOT be delegated to AI (and why)
+   ```
 
-**Review the Breakdown**: Note how Copilot identifies configuration tasks (credentials, secrets) that require human involvement.
+   **Review the Breakdown**: Note how Copilot identifies configuration tasks (credentials, secrets) that require human involvement.
 
 ## Bug Fix Delegation
 
@@ -203,26 +203,26 @@ Your team has identified a critical bug in Sprint 1: **"Search results showing o
 1. Open the bug: **"Search results showing out-of-stock items"**
 1. Update the **Discussion** field using the following acceptance criteria (similar to the response from running a previous prompt):
 
-```markdown
-## Problem
-Search results include products that are out of stock without any visual indication, causing customers to click through only to find the item unavailable.
+   ```markdown
+   ## Problem
+   Search results include products that are out of stock without any visual indication, causing customers to click through only to find the item unavailable.
 
-## Acceptance Criteria
-- [ ] Out-of-stock products should display a visual "Out of Stock" badge
-- [ ] Out-of-stock items should appear at the bottom of search results
-- [ ] Add a filter option to hide out-of-stock items
-- [ ] Unit tests should cover the new filtering logic
+   ## Acceptance Criteria
+   - [ ] Out-of-stock products should display a visual "Out of Stock" badge
+   - [ ] Out-of-stock items should appear at the bottom of search results
+   - [ ] Add a filter option to hide out-of-stock items
+   - [ ] Unit tests should cover the new filtering logic
 
-## Technical Context
-- Search is handled by the CatalogController
-- Product availability is stored in the Product.AvailableStock property
-- Frontend uses Razor views for product cards
+   ## Technical Context
+   - Search is handled by the CatalogController
+   - Product availability is stored in the Product.AvailableStock property
+   - Frontend uses Razor views for product cards
 
-## Testing
-- Unit tests for sorting logic
-- UI tests for badge visibility
-- Integration test for filter functionality
-```
+   ## Testing
+   - Unit tests for sorting logic
+   - UI tests for badge visibility
+   - Integration test for filter functionality
+   ```
 
 1. Select **Save**
 
@@ -242,7 +242,7 @@ While Copilot works, monitor its progress:
 
 1. From your GitHub Account, go to the forked **mslearn-devops** repo, navigate to the **Agents** Tab and see the agent process **[WIP]Add visual indication for out-of-stock items in search results** 
 1. Watch the details of how Copilot is relying on several built-in agents and MCP Servers to perform the analysis and suggest code examples
-> **Note**: to keep the focus on the Boards integration, we did not provide an actual sample app with code to perform code changes as part of this lab.
+   > **Note**: to keep the focus on the Boards integration, we did not provide an actual sample app with code to perform code changes as part of this lab.
 1. From the **mslearn-devops** repo, navigate to the **Pull Requests** Tab and open the related Pull Request **[WIP]Add visual indication for out-of-stock items in search results**
 1. Notice the **Checklist**, as well as the **Work Item #AB** deeplink, referring to the Azure Boards work item.
 
@@ -298,49 +298,49 @@ These bugs are independent and can be delegated in parallel.
 
 1. Add the below guidelines to the **discussions** field of the work item with title **mobile menu overlapping content on iOS Safari**:
 
-```markdown
-## Problem
-On iOS Safari, the mobile hamburger menu expands over page content instead of pushing content down or using an overlay.
+   ```markdown
+   ## Problem
+   On iOS Safari, the mobile hamburger menu expands over page content instead of pushing content down or using an overlay.
 
-## Acceptance Criteria
-- [ ] Menu should use a full-screen overlay approach
-- [ ] Clicking outside the menu closes it
-- [ ] Menu animation should be smooth (CSS transitions)
-- [ ] Works correctly on iOS Safari 15+ and Chrome Mobile
+   ## Acceptance Criteria
+   - [ ] Menu should use a full-screen overlay approach
+   - [ ] Clicking outside the menu closes it
+   - [ ] Menu animation should be smooth (CSS transitions)
+   - [ ] Works correctly on iOS Safari 15+ and Chrome Mobile
 
-## Technical Context
-- Menu is in Views/Shared/_Layout.cshtml
-- CSS is in wwwroot/css/site.css
-- Likely need z-index and position fixes
+   ## Technical Context
+   - Menu is in Views/Shared/_Layout.cshtml
+   - CSS is in wwwroot/css/site.css
+   - Likely need z-index and position fixes
 
-## Testing
-- Manual testing on iOS Safari required (document steps)
-- Visual regression test if available
-```
+   ## Testing
+   - Manual testing on iOS Safari required (document steps)
+   - Visual regression test if available
+   ```
 
 **Bug 2 - Social Logging Failing:**
 
 1. Add the below guidelines to the **discussions** field of the work item with title **social logging failing with popup blocker**:
 
-```markdown
-## Problem
-Social login buttons trigger popup-based OAuth flows that are blocked by default browser settings.
+   ```markdown
+   ## Problem
+   Social login buttons trigger popup-based OAuth flows that are blocked by default browser settings.
 
-## Acceptance Criteria
-- [ ] Implement redirect-based OAuth flow instead of popup
-- [ ] Preserve return URL after OAuth completion
-- [ ] Update both Google and Facebook login flows
-- [ ] Add user-friendly error message if OAuth fails
+   ## Acceptance Criteria
+   - [ ] Implement redirect-based OAuth flow instead of popup
+   - [ ] Preserve return URL after OAuth completion
+   - [ ] Update both Google and Facebook login flows
+   - [ ] Add user-friendly error message if OAuth fails
 
-## Technical Context
-- Current implementation uses popup window
-- Need to switch to server-side redirect flow
-- ASP.NET Core Identity supports both approaches
+   ## Technical Context
+   - Current implementation uses popup window
+   - Need to switch to server-side redirect flow
+   - ASP.NET Core Identity supports both approaches
 
-## Testing
-- Test with popup blocker enabled
-- Verify deep link return works correctly
-```
+   ## Testing
+   - Test with popup blocker enabled
+   - Verify deep link return works correctly
+   ```
 
 ### Delegate Both Work Items
 
@@ -352,13 +352,13 @@ Social login buttons trigger popup-based OAuth flows that are blocked by default
 
 1. When both PRs are created, use Copilot Chat to identify potential conflicts, by entering the following prompt in the Copilot chat window:
 
-```
-I have two pull requests being merged to main:
-- PR #<number>: Mobile menu CSS fixes (z-index, overlay)
-- PR #<number>: OAuth flow changes (redirect instead of popup)
+   ```
+   I have two pull requests being merged to main:
+   - PR #<number>: Mobile menu CSS fixes (z-index, overlay)
+   - PR #<number>: OAuth flow changes (redirect instead of popup)
 
-Both might touch _Layout.cshtml. What should I check before merging both?
-```
+   Both might touch _Layout.cshtml. What should I check before merging both?
+   ```
 2. Read through the response and notice the level of detail. All the way at the end of the response, Copilot should **suggest** to pull the diffs for the first PR# and the second PR# and identify the code overlap in _Layout.cshtml. 
 
 > **Note**: Since we don't have an actual codebase, it won't be able to validate this, but should give you an idea about its code review powers. 

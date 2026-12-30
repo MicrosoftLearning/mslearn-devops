@@ -73,20 +73,20 @@ Before starting, ensure the following tools are available on your workstation:
 
 1. **Clone** the [Microsoft Learning mslearn-devops](https://github.com/MicrosoftLearning/mslearn-devops.git) repo to your local machine.
 
-```powershell
-git clone https://github.com/MicrosoftLearning/mslearn-devops.git
-```
+   ```powershell
+   git clone https://github.com/MicrosoftLearning/mslearn-devops.git
+   ```
 
 2. Navigate into the cloned **mslearn-devops** folder on your local machine
 
-```powershell
-cd .\mslearn-devops
-```
+   ```powershell
+   cd .\mslearn-devops
+   ```
 3. Unzip the agentic-iac-lab-files.zip file
 
-```powershell
-tar -xvf agentic-iac-lab-files.zip
-```
+   ```powershell
+   tar -xvf agentic-iac-lab-files.zip
+   ```
 After extracting the archive, use the following files and output folders. Other sample folders in the archive aren't needed for this exercise:
 
 ```
@@ -254,7 +254,7 @@ With all the above steps completed, you are ready to continue with the exercise.
     - Select **Bicep** and select **Start Server**
     - Confirm it is active in the Copilot status bar or from the Terminal Output view
 
-> **Note**: If you don't see the Bicep MCP Server in the list, you might need to **add the Bicep VS Code extension** first.
+   > **Note**: If you don't see the Bicep MCP Server in the list, you might need to **add the Bicep VS Code extension** first.
 
 2. Create a new file `main-mcp.bicep`.
 
@@ -388,8 +388,7 @@ With all the above steps completed, you are ready to continue with the exercise.
 
 ### Step 4.1 — Analyze Azure Firewall Logs
 
-1. Open `lab-files/logs/firewall-logs.json` in VS Code.
-   This file contains 80 Azure Firewall network rule log entries.
+1. Open `lab-files/logs/firewall-logs.json` in VS Code. This file contains 80 Azure Firewall network rule log entries.
 
 2. In Copilot Chat, attach the file if not already attached, and run the following prompt:
 
@@ -458,8 +457,7 @@ With all the above steps completed, you are ready to continue with the exercise.
 
 ### Step 4.4 — Generate a Compliance Audit Summary
 
-1. Open `lab-files/logs/activity-log.json`.
-   This file contains 30 days of Azure Activity Log entries.
+1. Open `lab-files/logs/activity-log.json`. This file contains 30 days of Azure Activity Log entries.
 
 2. Prompt Copilot:
 

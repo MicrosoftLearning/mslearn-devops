@@ -18,13 +18,9 @@ lab:
 
 ## Exercise scenario
 
-EShopOnWebDN11 is a sample retail application with a .NET 11 Web storefront
-for browsing a product catalog. Its separate, containerized ChatApi service
-uses a model deployed in Microsoft Foundry to answer customer questions and
-recommend products from that catalog.
+EShopOnWebDN11 is a sample retail application with a .NET 11 Web storefront for browsing a product catalog. Its separate, containerized ChatApi service uses a model deployed in Microsoft Foundry to answer customer questions and recommend products from that catalog.
 
-Create CI for EShopOnWebDN11 Web and ChatApi. Use Copilot to add Docker
-packaging and correct a workflow error.
+Create CI for EShopOnWebDN11 Web and ChatApi. Use Copilot to add Docker packaging and correct a workflow error.
 
 ## Before you start
 
@@ -35,18 +31,15 @@ You need:
 - Git, VS Code, PowerShell and Copilot Chat/Agent access.
 - The [EShopOnWebDN11 sample repository](https://github.com/MicrosoftLearning/EShopOnWebDN11).
 
-Use VS Code for edits, Copilot and Git commands. Use GitHub in your browser
-for repository settings, workflow runs and pull requests.
+Use VS Code for edits, Copilot and Git commands. Use GitHub in your browser for repository settings, workflow runs and pull requests.
 
 ## Part 1: Establish the traditional build flow
 
 ## Task 1: Clone the source and create your repository
 
-The lab guide stays in **mslearn-devops**. Clone the separate application
-repository for all source edits and workflow runs in this lab.
+The lab guide stays in **mslearn-devops**. Clone the separate application repository for all source edits and workflow runs in this lab.
 
-1. In **VS Code**, open an integrated PowerShell terminal in an unused parent
-   directory. Run:
+1. In **VS Code**, open an integrated PowerShell terminal in an unused parent directory. Run:
 
    ```powershell
    git clone --branch main --single-branch https://github.com/MicrosoftLearning/EShopOnWebDN11.git eshop-build-github-lab
@@ -55,8 +48,7 @@ repository for all source edits and workflow runs in this lab.
    code .
    ```
 
-1. In **GitHub in your browser**, create an empty repository named
-   **eshop-build-github-lab**. Leave initialization options unselected.
+1. In **GitHub in your browser**, create an empty repository named **eshop-build-github-lab**. Leave initialization options unselected.
 1. In the **VS Code PowerShell terminal**, replace `YOUR-OWNER` and run:
 
    ```powershell
@@ -65,22 +57,15 @@ repository for all source edits and workflow runs in this lab.
    git push --set-upstream origin main
    ```
 
-1. Confirm `origin` points to your repository and `eShopOnWeb.sln`, `src` and
-   `global.json` are at the repository root.
+1. Confirm `origin` points to your repository and `eShopOnWeb.sln`, `src` and `global.json` are at the repository root.
 
 **Expected result:** Your repository is open in VS Code.
 
 ## Task 2: Create and run CI for Web and Chat
 
-This YAML defines a manually run GitHub Actions CI workflow on a hosted Ubuntu
-runner. It installs the required SDK and tools, restores dependencies, builds
-Web and ChatApi, runs tests, and uploads **BuildOutput**: a Web ZIP package and
-the ChatApi files. Docker packaging is added in the next task; this workflow
-does not deploy to Azure.
+This YAML defines a manually run GitHub Actions CI workflow on a hosted Ubuntu runner. It installs the required SDK and tools, restores dependencies, builds Web and ChatApi, runs tests, and uploads **BuildOutput**: a Web ZIP package and the ChatApi files. Docker packaging is added in the next task; this workflow does not deploy to Azure.
 
-1. In **VS Code Explorer**, at the cloned repository root, create `.github`
-   and its `workflows` subfolder if they do not already exist. Inside
-   `workflows`, create `eshop-build-lab.yml`. Paste and save:
+1. In **VS Code Explorer**, at the cloned repository root, create `.github` and its `workflows` subfolder if they do not already exist. Inside `workflows`, create `eshop-build-lab.yml`. Paste and save:
 
    ```yaml
    name: Web and Chat build lab
@@ -132,13 +117,7 @@ does not deploy to Azure.
              retention-days: 7
    ```
 
-   The step-level `env` mapping applies a lab-only filter that excludes the
-   two cases of one telemetry test affected by a stream-completion/cancellation
-   race. All other .NET tests, JavaScript tests and restore-time vulnerability
-   auditing remain enabled. Do not remove the test command or modify
-   application tests. Preserve this filter when Copilot edits the workflow
-   later; keep it at the same indentation level as `shell` and `run`, not
-   inside the PowerShell script.
+   The step-level `env` mapping applies a lab-only filter that excludes the two cases of one telemetry test affected by a stream-completion/cancellation race. All other .NET tests, JavaScript tests and restore-time vulnerability auditing remain enabled. Do not remove the test command or modify application tests. Preserve this filter when Copilot edits the workflow later; keep it at the same indentation level as `shell` and `run`, not inside the PowerShell script.
 
 1. In the **VS Code terminal**, run:
 
@@ -149,8 +128,7 @@ does not deploy to Azure.
    git push origin main
    ```
 
-1. Navigate to **GitHub > Actions > Web and Chat build lab > Run workflow**.
-   Select `main` and run.
+1. Navigate to **GitHub > Actions > Web and Chat build lab > Run workflow**. Select `main` and run.
 1. Open the `ci` job. Check that build, tests and publish succeed.
 1. Return to the run summary. Confirm **BuildOutput** is published.
 
@@ -169,10 +147,8 @@ does not deploy to Azure.
    git branch --show-current
    ```
 
-   Check the output is `feature/copilot-docker-ci`. Do not create a folder
-   with that name.
-1. Open **Copilot Chat > Ask**. Attach the workflow and
-   `src/ChatApi/Dockerfile`. Enter:
+   Check the output is `feature/copilot-docker-ci`. Do not create a folder with that name.
+1. Open **Copilot Chat > Ask**. Attach the workflow and `src/ChatApi/Dockerfile`. Enter:
 
    ```text
    Add Docker packaging to the existing ci job after Publish Web and Chat
@@ -196,17 +172,10 @@ does not deploy to Azure.
    Do not run commands, commit, push or modify other files.
    ```
 
-   If Copilot requests approval, review the action before approving.
-   Decline command execution or edits to other files. File edits may be
-   applied without an approval prompt, depending on your settings.
-1. In **Source Control**, confirm only the workflow changed. The Agent edits
-   should add steps similar to this example after **Publish Web and Chat**
-   and before artifact upload. Check that existing test commands and the
-   step-level `VSTestTestCaseFilter` remain unchanged.
+   If Copilot requests approval, review the action before approving. Decline command execution or edits to other files. File edits may be applied without an approval prompt, depending on your settings.
+1. In **Source Control**, confirm only the workflow changed. The Agent edits should add steps similar to this example after **Publish Web and Chat** and before artifact upload. Check that existing test commands and the step-level `VSTestTestCaseFilter` remain unchanged.
 
-   If the generated steps are missing or use incorrect inputs, replace those
-   steps with this example. Match the indentation of the existing `ci` steps;
-   do not replace the entire workflow.
+   If the generated steps are missing or use incorrect inputs, replace those steps with this example. Match the indentation of the existing `ci` steps; do not replace the entire workflow.
 
    ```yaml
    - name: Build Chat container
@@ -231,24 +200,17 @@ does not deploy to Azure.
    git push --set-upstream origin feature/copilot-docker-ci
    ```
 
-1. In **GitHub > Actions > Web and Chat build lab > Run workflow**, select
-   `feature/copilot-docker-ci` from the branch list and run.
-   Check the Docker build and image-save steps succeed.
-1. In **GitHub > Pull requests**, create a PR from that branch into `main`.
-   Leave it open for the next task.
+1. In **GitHub > Actions > Web and Chat build lab > Run workflow**, select `feature/copilot-docker-ci` from the branch list and run. Check the Docker build and image-save steps succeed.
+1. In **GitHub > Pull requests**, create a PR from that branch into `main`. Leave it open for the next task.
 
-**Expected result:** CI builds the Chat image and includes `ChatApi.tar` in
-BuildOutput.
+**Expected result:** CI builds the Chat image and includes `ChatApi.tar` in BuildOutput.
 
 ## Task 4: Diagnose a Docker build error
 
-1. Back in **VS Code**, change only the Dockerfile path in the Docker build
-   command to `src/ChatApi/Dockerfile-Missing`.
+1. Back in **VS Code**, change only the Dockerfile path in the Docker build command to `src/ChatApi/Dockerfile-Missing`.
 1. Commit and push the change from the integrated terminal.
-1. In **GitHub > Actions**, run the workflow on `feature/copilot-docker-ci`.
-   Open the failed Docker step and copy its relevant error lines.
-1. Back in **Copilot Chat > Ask**, attach the workflow and sanitized error.
-   Enter:
+1. In **GitHub > Actions**, run the workflow on `feature/copilot-docker-ci`. Open the failed Docker step and copy its relevant error lines.
+1. Back in **Copilot Chat > Ask**, attach the workflow and sanitized error. Enter:
 
    ```text
    Diagnose this Docker build failure. Identify the failing input and the
@@ -256,25 +218,15 @@ BuildOutput.
    change tests or run commands.
    ```
 
-1. Check the diagnosis against the actual Dockerfile path. Switch **Copilot
-   Chat** to **Agent** and ask it to restore
-   `src/ChatApi/Dockerfile` in the workflow only, without running
-   commands or changing other inputs.
-1. Inspect, commit and push the fix. Run the feature-branch workflow again
-   in **GitHub Actions** and confirm success.
+1. Check the diagnosis against the actual Dockerfile path. Switch **Copilot Chat** to **Agent** and ask it to restore `src/ChatApi/Dockerfile` in the workflow only, without running commands or changing other inputs.
+1. Inspect, commit and push the fix. Run the feature-branch workflow again in **GitHub Actions** and confirm success.
 
 **Expected result:** Copilot helped correct the failure without bypassing it.
 
 ## Task 5: Enable automatic CI and merge
 
-1. In **VS Code > Copilot Chat > Agent**, ask Copilot to update only the
-   workflow's `on` section: add a `push` trigger for `main`, filtered to
-   application/test sources (`src/**`, `tests/**`), the solution, SDK and
-   build configuration (`*.sln`, `global.json`, `**/*.props`, `**/*.targets`,
-   `.editorconfig`) and this workflow file. Keep `workflow_dispatch` and
-   all build steps. Do not let Agent run commands, commit or push.
-1. In **Source Control**, check that the updated `on` section matches this
-   example. If needed, replace only that section with:
+1. In **VS Code > Copilot Chat > Agent**, ask Copilot to update only the workflow's `on` section: add a `push` trigger for `main`, filtered to application/test sources (`src/**`, `tests/**`), the solution, SDK and build configuration (`*.sln`, `global.json`, `**/*.props`, `**/*.targets`, `.editorconfig`) and this workflow file. Keep `workflow_dispatch` and all build steps. Do not let Agent run commands, commit or push.
+1. In **Source Control**, check that the updated `on` section matches this example. If needed, replace only that section with:
 
    ```yaml
    on:
@@ -295,8 +247,7 @@ BuildOutput.
 
 1. In the **VS Code terminal**, commit and push the workflow update.
 1. In **GitHub**, review and merge the PR after applicable checks pass.
-1. Navigate to **Actions**. Check that the merge starts an automatic run and
-   that .NET tests, Docker packaging and artifact upload succeed.
+1. Navigate to **Actions**. Check that the merge starts an automatic run and that .NET tests, Docker packaging and artifact upload succeed.
 
 **Expected result:** Main-branch changes automatically build Web and Chat.
 

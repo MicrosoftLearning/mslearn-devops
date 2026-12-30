@@ -207,8 +207,7 @@ Apply these rules to every deployment:
 | Key Vault | Standard | Standard |
 ```
 
-> **Pull model in practice:**
-> This file is not injected automatically. Each agent's Markdown body contains an explicit instruction: *"Read `.github/skills/SKILL.md` before doing any other work."* The agent calls a file-read tool to load the content into its context window for that session. If you update the skill later, every agent picks up the change automatically on its next run — because they always read it fresh.
+> **Pull model in practice:** This file is not injected automatically. Each agent's Markdown body contains an explicit instruction: *"Read `.github/skills/SKILL.md` before doing any other work."* The agent calls a file-read tool to load the content into its context window for that session. If you update the skill later, every agent picks up the change automatically on its next run — because they always read it fresh.
 
 ---
 
@@ -256,15 +255,13 @@ Every generated Bicep file must:
 - Always pair `main.bicep` with a `main.bicepparam` file.
 ```
 
-> **Skill vs. instruction — the one-line distinction:**
-> `SKILL.md` tells agents *what to build* (which services, which names, which tiers). `bicep.instructions.md` tells agents *how to write the code* (which Bicep patterns, which security properties). Separating them means you can evolve your organization's service catalog without touching coding standards, and vice versa.
+> **Skill vs. instruction — the one-line distinction:** `SKILL.md` tells agents *what to build* (which services, which names, which tiers). `bicep.instructions.md` tells agents *how to write the code* (which Bicep patterns, which security properties). Separating them means you can evolve your organization's service catalog without touching coding standards, and vice versa.
 
 ---
 
 ### Task 3: Create the Architect Agent
 
-> **Why start with the leaf agents?**
-> The Conductor (Exercise 6) references the other agents by name in its `agents` array. By creating the two leaf agents first, every name and capability in the Conductor's front matter is already concrete — no forward references to agents you haven't seen yet.
+> **Why start with the leaf agents?** The Conductor (Exercise 6) references the other agents by name in its `agents` array. By creating the two leaf agents first, every name and capability in the Conductor's front matter is already concrete — no forward references to agents you haven't seen yet.
 
 Your first specialized agent combines requirements gathering and architecture assessment. It reads the user's scenario description and produces a single structured document that the Bicep + Deploy agent uses as its source of truth.
 
@@ -349,8 +346,7 @@ A table listing the files the Bicep + Deploy agent must produce:
 > | `agents` | `[]` | Leaf agent — it does not delegate further |
 > | `user-invokable` | `false` | Not meant to be called directly by the user; the Conductor invokes it |
 >
-> You can change `user-invokable` to `true` later if you want to re-run just
-> the architecture stage without going through the Conductor.
+> You can change `user-invokable` to `true` later if you want to re-run just the architecture stage without going through the Conductor.
 
 ---
 
@@ -446,14 +442,12 @@ Create `scenario/deployment-summary.md` after deployment completes:
 
 ---
 
-> **Why `runInTerminal` only here?**
-> Only the Bicep + Deploy agent needs to execute `azd` commands. Keeping `runInTerminal` out of the Architect agent's tool list means that even if the Architect agent produced unexpected output, it could not run arbitrary commands on your machine. Restricting tools per agent is a key security practice in multi-agent systems.
+> **Why `runInTerminal` only here?** Only the Bicep + Deploy agent needs to execute `azd` commands. Keeping `runInTerminal` out of the Architect agent's tool list means that even if the Architect agent produced unexpected output, it could not run arbitrary commands on your machine. Restricting tools per agent is a key security practice in multi-agent systems.
 
 
 ### Task 5: Create the Conductor Agent
 
-The Conductor is the only agent the user interacts with directly. It receives the scenario prompt, delegates work to the two specialized agents in sequence, and verifies that each stage produced the expected artifacts before moving on.
-It does not write Bicep or architecture documents itself.
+The Conductor is the only agent the user interacts with directly. It receives the scenario prompt, delegates work to the two specialized agents in sequence, and verifies that each stage produced the expected artifacts before moving on. It does not write Bicep or architecture documents itself.
 
 Create `.github/agents/01-conductor.agent.md` and paste the following content:
 
@@ -499,8 +493,7 @@ You orchestrate a two-stage solution for Azure infrastructure provisioning. You 
 - After both stages complete, reply to the user with a single summary that includes: the resource group name, the App Service URL, and the Key Vault URI from `scenario/deployment-summary.md`.
 ```
 
-> **The `agents` array is an authorization boundary:**
-> VS Code reads `agents: [02-architect, 03-bicep-deploy]` to determine which agents this Conductor is allowed to invoke via `runSubagent`. Agents not listed here cannot be called by this Conductor — this prevents an agent from delegating to an agent that was not intended to be part of the solution.
+> **The `agents` array is an authorization boundary:** VS Code reads `agents: [02-architect, 03-bicep-deploy]` to determine which agents this Conductor is allowed to invoke via `runSubagent`. Agents not listed here cannot be called by this Conductor — this prevents an agent from delegating to an agent that was not intended to be part of the solution.
 
 ---
 
@@ -529,10 +522,7 @@ my-agentic-ops/
 1. Select the agent picker (the dropdown at the top of the Chat panel).
 1. Select **`01-conductor`** from the list.
 
-   > **If `01-conductor` does not appear:** Open the Command Palette
-   > (`Ctrl+Shift+P`) and run **Developer: Reload Window**. If the agent still
-   > does not appear, open `.vscode/settings.json` and confirm the path value
-   > `.github/agents` exactly matches the folder name you created.
+   > **If `01-conductor` does not appear:** Open the Command Palette (`Ctrl+Shift+P`) and run **Developer: Reload Window**. If the agent still does not appear, open `.vscode/settings.json` and confirm the path value `.github/agents` exactly matches the folder name you created.
 
 ### Step 2: Submit the Scenario Prompt
 
@@ -620,11 +610,7 @@ git remote add origin https://github.com/<your-github-account>/my-agentic-ops.gi
 git push -u origin main
 ```
 
-> **Why only commit `.github/` and `.vscode/`?**
-> The `scenario/` folder contains generated deployment artifacts and `azd`
-> environment state that includes subscription-specific values. Commit only the
-> solution definition — the agent files, skill, instruction, and settings —
-> which is what you would share with teammates or reuse in another project.
+> **Why only commit `.github/` and `.vscode/`?** The `scenario/` folder contains generated deployment artifacts and `azd` environment state that includes subscription-specific values. Commit only the solution definition — the agent files, skill, instruction, and settings — which is what you would share with teammates or reuse in another project.
 
 ---
 
