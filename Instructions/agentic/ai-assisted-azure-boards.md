@@ -86,7 +86,7 @@ If you don't already have an Azure DevOps Project, follow these steps:
 2. Select **New Project**
 3. Name the project **ado-mslearn-devops**
 4. Set visibility to **Private**
-5. Choose **Agile** for work item process (Advanced)
+5. Choose **Agile** (or **Scrum**) for work item process (Advanced)
 6. Select **Create**
 
 ### Step 5: Import Sample Work Items
@@ -104,21 +104,25 @@ If you don't already have an Azure DevOps Project, follow these steps:
 
    ```
 
-1. Execute the **Import-EShopWorkItems.ps1** PowerShell script, to populate Azure Boards with realistic work items (Epics, Features, User Stories, Bugs). 
+1. Sign in to Azure CLI, then execute the **Import-EShopWorkItems.ps1** PowerShell script, to populate Azure Boards with realistic work items (Epics, Features, User Stories, Tasks, Bugs, Issues). 
 
-   > **Note**: The script will prompt for your Azure DevOps credentials, as well as the organization and project to use for the import. It relies on the [Azure CLI extension for Azure DevOps](https://learn.microsoft.com/cli/azure/devops?view=azure-cli-latest), which will get installed if not already set up on your machine.
+   > **Note**: The script prompts for the organization and an existing project. It detects whether the project uses the Agile or Scrum process. In Scrum projects, User Stories are created as **Product Backlog Items** and Issues as **Impediments**. It relies on the [Azure CLI extension for Azure DevOps](https://learn.microsoft.com/cli/azure/devops?view=azure-cli-latest), which will get installed if not already set up on your machine.
 
    ```powershell
-   .\Import-EShopWorkItems.ps1
+   az login
+   .\scripts\Import-EShopWorkItems.ps1
 
    ```
+
+   The import is complete only when the script reports **Import successful!**. If it reports problems, delete any work items it created before running it again.
+
    > **Note**: This scripts uses [PowerShell 7](https://learn.microsoft.com/en-us/powershell/scripting/install/install-powershell?view=powershell-7.5). Run the PowerShell install for your system if the script should error when launched.
 
 ## Step 6: Verify Azure Boards work items after import
 1. Navigate to **Boards → Backlogs**
-2. Expand the hierarchy to see: **Epic → Feature → User Story → Task**
-3. Navigate to **Boards → Sprints** and confirm Sprints 1-4 are visible
-4. Open the **Sprint 1** board to see work items assigned to the current sprint
+2. Expand the hierarchy to see: **Epic → Feature → User Story → Task** (Scrum: **Epic → Feature → Product Backlog Item → Task**)
+3. Navigate to **Boards → Sprints** and confirm that the first three sprints have dates (named **Iteration 1-3** in Agile, **Sprint 1-3** in Scrum)
+4. Open the first sprint's board to see work items assigned to the current sprint. The script assigns items to the three sprints at random.
 
 With all the above steps completed, you are ready to continue with the exercise.
 

@@ -1,558 +1,422 @@
 # EShopOnWeb Work Items Import Script
-# Prerequisites: az extension add --name azure-devops
+# Supports Azure DevOps projects based on the Agile or Scrum process.
+# Prerequisites: Azure CLI, signed in with 'az login', and an existing Azure DevOps project.
 
 param(
     [string]$Organization = "",
     [string]$Project = ""
 )
 
+$ErrorActionPreference = "Continue"
+$script:totalSteps = 6
+$script:problems = @()
+
+function Write-Step {
+    param([int]$Number, [string]$Title, [string]$Explanation)
+    Write-Host "`n[Step $Number/$script:totalSteps] $Title" -ForegroundColor Cyan
+    if ($Explanation) { Write-Host "  $Explanation" -ForegroundColor DarkGray }
+}
+
+function Write-Ok { param([string]$Message) Write-Host "  [OK]   $Message" -ForegroundColor Green }
+
+function Add-Problem {
+    param([string]$Message, [string]$Detail = "")
+    Write-Host "  [FAIL] $Message" -ForegroundColor Red
+    if ($Detail) { Write-Host "         $Detail" -ForegroundColor DarkRed }
+    $script:problems += $Message
+}
+
+function Stop-Import {
+    param([string]$Message, [string]$Hint = "", [string]$Detail = "")
+    Write-Host "  [FAIL] $Message" -ForegroundColor Red
+    if ($Detail) { Write-Host "         $Detail" -ForegroundColor DarkRed }
+    if ($Hint) { Write-Host "  Hint: $Hint" -ForegroundColor Yellow }
+    Write-Host "`nImport stopped. The import was NOT completed." -ForegroundColor Red
+    exit 1
+}
+
+# Runs an az command and reports success based on its exit code
+function Invoke-Az {
+    param([string[]]$Arguments)
+    $all = & az @Arguments --only-show-errors --output json 2>&1
+    $ok = $LASTEXITCODE -eq 0
+    $errorText = (@($all | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] }) | ForEach-Object { $_.ToString() }) -join " "
+    $text = (@($all | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] })) -join "`n"
+    $data = $null
+    if ($ok -and $text.Trim()) {
+        try {
+            $data = $text | ConvertFrom-Json -ErrorAction Stop
+        } catch {
+            $ok = $false
+            $errorText = "Unexpected output from Azure CLI: $text"
+        }
+    }
+    return [pscustomobject]@{ Ok = $ok; Data = $data; Error = $errorText.Trim() }
+}
+
 Write-Host "========================================" -ForegroundColor Cyan
 Write-Host "  EShopOnWeb Work Items Import Script" -ForegroundColor Cyan
 Write-Host "========================================" -ForegroundColor Cyan
+Write-Host "This script fills an existing Azure Boards project with sample work items."
 
 # ============================================
-# VALIDATE AZURE CLI LOGIN
+# STEP 1: PREREQUISITES
 # ============================================
-Write-Host "`nChecking Azure CLI login status..." -ForegroundColor Yellow
+Write-Step 1 "Checking prerequisites" "Azure CLI, your sign-in, and the azure-devops extension."
 
-try {
-    $account = az account show --output json 2>$null | ConvertFrom-Json
-    if ($account) {
-        Write-Host "  Logged in as: $($account.user.name)" -ForegroundColor Green
-    } else {
-        throw "Not logged in"
-    }
-} catch {
-    Write-Host "  ERROR: You are not logged in to Azure CLI." -ForegroundColor Red
-    Write-Host "  Please run 'az login' first and try again." -ForegroundColor Yellow
-    exit 1
+if (-not (Get-Command az -ErrorAction SilentlyContinue)) {
+    Stop-Import "Azure CLI was not found." "Install it from https://aka.ms/installazurecli and restart your terminal."
 }
 
-# ============================================
-# VALIDATE AZURE DEVOPS EXTENSION
-# ============================================
-Write-Host "`nChecking Azure DevOps extension..." -ForegroundColor Yellow
-
-$extensions = az extension list --output json | ConvertFrom-Json
-$devopsExt = $extensions | Where-Object { $_.name -eq "azure-devops" }
-
-if (-not $devopsExt) {
-    Write-Host "  Azure DevOps extension not found. Installing..." -ForegroundColor Yellow
-    az extension add --name azure-devops
-    Write-Host "  Azure DevOps extension installed." -ForegroundColor Green
-} else {
-    Write-Host "  Azure DevOps extension is installed." -ForegroundColor Green
+$account = Invoke-Az @("account", "show")
+if (-not $account.Ok) {
+    Stop-Import "You are not signed in to Azure CLI." "Run 'az login' and try again." $account.Error
 }
+Write-Ok "Signed in as $($account.Data.user.name)"
 
-# ============================================
-# GET ORGANIZATION
-# ============================================
-Write-Host "`n----------------------------------------" -ForegroundColor DarkGray
-
-# Helper function to get configured defaults
-function Get-AzDevOpsDefault {
-    param([string]$ConfigName)
-    $configOutput = az devops configure --list 2>$null
-    if ($configOutput) {
-        foreach ($line in $configOutput) {
-            if ($line -match $ConfigName) {
-                # For organization, extract just the org name from the URL
-                if ($ConfigName -eq "organization" -and $line -match "dev\.azure\.com/([a-zA-Z0-9_-]+)") {
-                    return $Matches[1]
-                }
-                # For project, extract value after = sign
-                if ($ConfigName -eq "project" -and $line -match "=\s*(.+)$") {
-                    $value = $Matches[1].Trim()
-                    if ($value -and $value -ne "None" -and $value -ne "(not set)") {
-                        return $value
-                    }
-                }
-            }
-        }
+$extension = Invoke-Az @("extension", "list")
+if (-not ($extension.Data | Where-Object { $_.name -eq "azure-devops" })) {
+    Write-Host "  Installing the azure-devops extension..." -ForegroundColor Yellow
+    $install = Invoke-Az @("extension", "add", "--name", "azure-devops")
+    if (-not $install.Ok) {
+        Stop-Import "Could not install the azure-devops extension." "Run 'az extension add --name azure-devops' manually." $install.Error
     }
-    return $null
 }
+Write-Ok "Azure DevOps extension is available"
 
-# If command-line parameter provided, use it
-if ($Organization) {
-    if ($Organization -notlike "https://*") {
-        $Organization = "https://dev.azure.com/$Organization"
+# ============================================
+# STEP 2: ORGANIZATION AND PROJECT
+# ============================================
+Write-Step 2 "Selecting your organization and project" "The project must already exist. This script does not create projects."
+
+if (-not $Organization) {
+    $defaultOrg = $null
+    foreach ($line in (az devops configure --list 2>$null)) {
+        if ($line -match "^\s*organization\s*=\s*(https://\S+)") { $defaultOrg = $Matches[1] }
     }
-    Write-Host "  Using provided organization: $Organization" -ForegroundColor Cyan
-} else {
-    $defaultOrg = Get-AzDevOpsDefault -ConfigName "organization"
     if ($defaultOrg) {
-        $inputOrg = Read-Host "Enter Azure DevOps Organization name [$defaultOrg]"
-        if (-not $inputOrg) { 
-            $Organization = "https://dev.azure.com/$defaultOrg" 
-        } else {
-            if ($inputOrg -notlike "https://*") {
-                $Organization = "https://dev.azure.com/$inputOrg"
-            } else {
-                $Organization = $inputOrg
-            }
-        }
+        $Organization = Read-Host "Enter Azure DevOps organization name or URL [$defaultOrg]"
+        if (-not $Organization) { $Organization = $defaultOrg }
     } else {
-        $Organization = Read-Host "Enter Azure DevOps Organization (name or full URL)"
-        if (-not $Organization) {
-            Write-Host "  ERROR: Organization is required." -ForegroundColor Red
-            exit 1
+        $Organization = Read-Host "Enter Azure DevOps organization name or URL"
+    }
+}
+if (-not $Organization) { Stop-Import "An organization is required." }
+if ($Organization -notlike "https://*") { $Organization = "https://dev.azure.com/$Organization" }
+$Organization = $Organization.TrimEnd("/")
+Write-Ok "Organization: $Organization"
+
+if (-not $Project) {
+    $projectList = Invoke-Az @("devops", "project", "list", "--organization", $Organization)
+    $names = @($projectList.Data.value | ForEach-Object { $_.name } | Sort-Object)
+    if ($names.Count -gt 0) {
+        Write-Host "`n  Available projects:"
+        for ($i = 0; $i -lt $names.Count; $i++) {
+            Write-Host "    [$($i + 1)] $($names[$i])"
         }
-        if ($Organization -notlike "https://*") {
-            $Organization = "https://dev.azure.com/$Organization"
+        $selection = Read-Host "`nSelect project (1-$($names.Count))"
+        $number = 0
+        if (-not [int]::TryParse($selection, [ref]$number) -or $number -lt 1 -or $number -gt $names.Count) {
+            Stop-Import "'$selection' is not a valid selection." "Run the script again and enter a number from the list."
+        }
+        $Project = $names[$number - 1]
+    } else {
+        Write-Host "  Could not list projects automatically." -ForegroundColor Yellow
+        if ($projectList.Error) { Write-Host "  $($projectList.Error)" -ForegroundColor DarkRed }
+        $Project = Read-Host "Enter Azure DevOps project name (e.g., EShopOnWeb)"
+    }
+}
+if (-not $Project) { Stop-Import "A project name is required." }
+
+$projectInfo = Invoke-Az @("devops", "project", "show", "--project", $Project, "--organization", $Organization)
+if (-not $projectInfo.Ok) {
+    Stop-Import "Cannot access project '$Project'." "Check that the project exists and that you have access." $projectInfo.Error
+}
+$Project = $projectInfo.Data.name
+$processName = $projectInfo.Data.capabilities.processTemplate.templateName
+$team = $projectInfo.Data.defaultTeam.name
+if (-not $team) { $team = "$Project Team" }
+Write-Ok "Project: $Project"
+
+$null = az devops configure --defaults "organization=$Organization" "project=$Project" 2>$null
+
+# ============================================
+# STEP 3: DETECT PROCESS TYPE
+# ============================================
+Write-Step 3 "Detecting the process type" "Agile and Scrum use different work item types and states."
+
+$typeResult = Invoke-Az @("devops", "invoke", "--area", "wit", "--resource", "workitemtypes",
+    "--route-parameters", "project=$Project", "--api-version", "7.0", "--organization", $Organization)
+if (-not $typeResult.Ok) {
+    Stop-Import "Could not read the work item types of '$Project'." "" $typeResult.Error
+}
+$workItemTypes = @($typeResult.Data.value)
+$typeNames = @($workItemTypes | ForEach-Object { $_.name })
+
+# Checking the available types (not the process name) also covers inherited processes
+$processes = @{
+    Agile = @{
+        Types  = @{ Epic = "Epic"; Feature = "Feature"; Story = "User Story"; Task = "Task"; Bug = "Bug"; Issue = "Issue" }
+        States = @{}
+    }
+    Scrum = @{
+        Types  = @{ Epic = "Epic"; Feature = "Feature"; Story = "Product Backlog Item"; Task = "Task"; Bug = "Bug"; Issue = "Impediment" }
+        States = @{
+            Epic    = @{ New = "New"; Active = "In Progress" }
+            Feature = @{ New = "New"; Active = "In Progress" }
+            Story   = @{ New = "New"; Active = "Committed"; Closed = "Done" }
+            Task    = @{ New = "To Do"; Active = "In Progress"; Closed = "Done" }
+            Bug     = @{ New = "New"; Active = "Approved"; Resolved = "Committed"; Closed = "Done" }
+            Issue   = @{ Active = "Open"; Closed = "Closed" }
         }
     }
 }
 
-Write-Host "  Organization: $Organization" -ForegroundColor Cyan
-
-# Set organization for project listing
-az devops configure --defaults organization=$Organization 2>$null
-
-# ============================================
-# GET PROJECTS IN SELECTED ORGANIZATION
-# ============================================
-Write-Host "`nFetching projects from organization..." -ForegroundColor Yellow
-
-try {
-    $projectsJson = az devops project list --output json 2>$null
-    if ($projectsJson) {
-        $projects = ($projectsJson | ConvertFrom-Json).value
-    } else {
-        $projects = @()
-    }
-} catch {
-    $projects = @()
+$flavor = $null
+foreach ($candidate in "Agile", "Scrum") {
+    $missing = @($processes[$candidate].Types.Values | Where-Object { $typeNames -notcontains $_ })
+    if ($missing.Count -eq 0) { $flavor = $candidate; break }
 }
-
-# If command-line parameter provided, use it
-if ($Project) {
-    Write-Host "  Using provided project: $Project" -ForegroundColor Cyan
-} elseif ($projects.Count -gt 0) {
-    # Display numbered list of projects
-    Write-Host "`nAvailable Projects:" -ForegroundColor Cyan
-    Write-Host "-------------------" -ForegroundColor DarkGray
-    
-    $projList = @()
-    $index = 1
-    foreach ($proj in $projects) {
-        $projList += $proj.name
-        $processInfo = ""
-        if ($proj.capabilities.processTemplate.templateName) {
-            $processInfo = " (Process: $($proj.capabilities.processTemplate.templateName))"
-        }
-        Write-Host "  [$index] $($proj.name)$processInfo" -ForegroundColor White
-        $index++
-    }
-    
-    Write-Host ""
-    $selection = Read-Host "Select project (1-$($projList.Count))"
-    
-    if ($selection -match '^\d+$') {
-        $selIndex = [int]$selection - 1
-        if ($selIndex -ge 0 -and $selIndex -lt $projList.Count) {
-            $Project = $projList[$selIndex]
-            Write-Host "  Selected: $Project" -ForegroundColor Green
-        } else {
-            Write-Host "  ERROR: Invalid selection." -ForegroundColor Red
-            exit 1
-        }
-    } else {
-        Write-Host "  ERROR: Please enter a number." -ForegroundColor Red
-        exit 1
-    }
-} else {
-    # Fallback to manual entry
-    Write-Host "  Could not retrieve projects automatically." -ForegroundColor Yellow
-    $Project = Read-Host "Enter Azure DevOps Project name (e.g., EShopOnWeb)"
-    if (-not $Project) {
-        Write-Host "  ERROR: Project name is required." -ForegroundColor Red
-        exit 1
-    }
+if (-not $flavor) {
+    Stop-Import "Process '$processName' is not supported." "Use a project based on the Agile or Scrum process (Basic and CMMI are not supported)."
 }
-
-Write-Host "  Project: $Project" -ForegroundColor Cyan
-
-# ============================================
-# CONFIGURE DEFAULTS
-# ============================================
-Write-Host "`nConfiguring Azure DevOps defaults..." -ForegroundColor Yellow
-az devops configure --defaults organization=$Organization project=$Project
-
-# ============================================
-# VALIDATE PROJECT ACCESS
-# ============================================
-Write-Host "Validating project access..." -ForegroundColor Yellow
-
-try {
-    $projectInfo = az devops project show --project $Project --output json 2>$null | ConvertFrom-Json
-    if ($projectInfo) {
-        Write-Host "  Project '$($projectInfo.name)' found. Process: $($projectInfo.capabilities.processTemplate.templateName)" -ForegroundColor Green
-    } else {
-        throw "Project not found"
-    }
-} catch {
-    Write-Host "  ERROR: Cannot access project '$Project'." -ForegroundColor Red
-    Write-Host "  Please verify the project exists and you have access." -ForegroundColor Yellow
-    exit 1
+$types = $processes[$flavor].Types
+$stateMap = $processes[$flavor].States
+Write-Ok "Process: $processName (using $flavor work item types)"
+if ($flavor -eq "Scrum") {
+    Write-Host "  Scrum mapping: User Story -> Product Backlog Item, Issue -> Impediment" -ForegroundColor Yellow
 }
 
 # ============================================
-# CONFIRM BEFORE PROCEEDING
+# SAMPLE DATA (states use Agile names and are translated for Scrum)
 # ============================================
-Write-Host "`n----------------------------------------" -ForegroundColor DarkGray
-Write-Host "Ready to import work items:" -ForegroundColor Yellow
-Write-Host "----------------------------------------" -ForegroundColor DarkGray
+function New-SampleItem {
+    param($Key, $Kind, $Title, $Description, $State, $Priority, $Tags, $Parent = "",
+        $Points = 0, $Estimate = 0, $Remaining = 0, $Completed = 0, $Severity = "")
+    [pscustomobject]@{
+        Key = $Key; Kind = $Kind; Title = $Title; Description = $Description; State = $State
+        Priority = $Priority; Tags = $Tags; Parent = $Parent; Points = $Points
+        Estimate = $Estimate; Remaining = $Remaining; Completed = $Completed; Severity = $Severity
+    }
+}
 
-$confirm = Read-Host "Proceed with import? (Y/n)"
-if ($confirm -eq "n" -or $confirm -eq "N") {
-    Write-Host "Import cancelled." -ForegroundColor Yellow
+$items = @(
+    New-SampleItem "platform" Epic "E-Commerce Platform Modernization" "Modernize the EShopOnWeb platform to improve performance and scalability" Active 1 "modernization;platform"
+    New-SampleItem "mobile" Epic "Mobile Experience Enhancement" "Develop and optimize mobile shopping experience for iOS and Android users" Active 2 "mobile;ux"
+    New-SampleItem "payment" Epic "Payment & Checkout Optimization" "Streamline payment processing and checkout flow to reduce cart abandonment" New 1 "payments;checkout"
+
+    New-SampleItem "catalog" Feature "Product Catalog Redesign" "Redesign product catalog with improved filtering and search capabilities" Active 1 "catalog;search" -Parent "platform" -Points 13
+    New-SampleItem "auth" Feature "User Authentication & Profile" "Implement modern authentication with social login and enhanced profiles" New 1 "auth;security" -Parent "platform" -Points 8
+    New-SampleItem "mobileui" Feature "Responsive Mobile UI" "Create fully responsive UI optimized for mobile devices" New 1 "mobile;responsive" -Parent "mobile" -Points 13
+    New-SampleItem "gateway" Feature "Payment Gateway Integration" "Integrate multiple payment gateways including Stripe and PayPal" New 1 "payments;integration" -Parent "payment" -Points 13
+    New-SampleItem "oneclick" Feature "One-Click Checkout" "Implement streamlined one-click checkout for returning customers" New 2 "checkout;ux" -Parent "payment" -Points 8
+
+    New-SampleItem "search" Story "Implement advanced product search with filters" "As a customer I want to filter products by price brand and size" Active 1 "search;filters" -Parent "catalog" -Points 5
+    New-SampleItem "images" Story "Add product image gallery with zoom" "As a customer I want to view multiple product images and zoom in for details" Closed 2 "images;ux" -Parent "catalog" -Points 3
+    New-SampleItem "social" Story "Add social login options" "As a customer I want to sign in using Google or Facebook for convenience" Active 1 "auth;social" -Parent "auth" -Points 5
+    New-SampleItem "nav" Story "Implement mobile-optimized navigation" "As a mobile user I want easy thumb-friendly navigation to browse products" New 1 "mobile;navigation" -Parent "mobileui" -Points 5
+    New-SampleItem "stripe" Story "Integrate Stripe payment processing" "As a customer I want to pay securely with my credit card through Stripe" New 1 "payments;stripe" -Parent "gateway" -Points 8
+
+    New-SampleItem "t1" Task "Set up Elasticsearch for product search" "Configure and deploy Elasticsearch cluster for product search" Closed 1 "infrastructure;search" -Parent "search" -Estimate 8 -Completed 8
+    New-SampleItem "t2" Task "Create product filter UI components" "Develop reusable filter components for price range and categories" Active 1 "frontend;components" -Parent "search" -Estimate 16 -Remaining 10 -Completed 6
+    New-SampleItem "t3" Task "Implement image zoom component" "Create React component for product image zoom functionality" Closed 2 "frontend;images" -Parent "images" -Estimate 8 -Completed 8
+    New-SampleItem "t4" Task "Create OAuth integration for Google" "Implement Google OAuth 2.0 authentication flow" Active 1 "auth;google" -Parent "social" -Estimate 8 -Remaining 4 -Completed 4
+    New-SampleItem "t5" Task "Create OAuth integration for Facebook" "Implement Facebook Login authentication flow" New 2 "auth;facebook" -Parent "social" -Estimate 8 -Remaining 8
+
+    New-SampleItem "b1" Bug "Product images not loading on slow connections" "Product images fail to load or timeout on 3G connections" Resolved 1 "images;performance" -Severity "3 - Medium"
+    New-SampleItem "b2" Bug "Search results showing out-of-stock items" "Search results include products that are out of stock without indication" Active 2 "search;inventory" -Severity "2 - High"
+    New-SampleItem "b3" Bug "Cart total not updating after quantity change" "When changing item quantity in cart the total does not update" Closed 1 "cart;calculation" -Severity "2 - High"
+    New-SampleItem "b4" Bug "Mobile menu overlapping content on iOS Safari" "Navigation menu overlaps page content on iOS Safari orientation change" New 2 "mobile;ios" -Severity "3 - Medium"
+    New-SampleItem "b5" Bug "Social login failing with popup blocker" "Social login popup is blocked by default browser settings" Active 2 "auth;popup" -Severity "2 - High"
+
+    New-SampleItem "i1" Issue "Third-party shipping API downtime" "FedEx API experiencing intermittent outages affecting order tracking" Active 1 "integration;shipping"
+    New-SampleItem "i2" Issue "Payment gateway rate limits reached" "Stripe rate limits being hit during peak hours causing failures" Active 1 "payments;performance"
+    New-SampleItem "i3" Issue "CDN cache invalidation delays" "Product updates taking up to 2 hours to reflect due to CDN cache" Closed 2 "infrastructure;cdn"
+    New-SampleItem "i4" Issue "Database connection pool exhaustion" "Database connections being exhausted during traffic spikes" Closed 1 "database;performance"
+    New-SampleItem "i5" Issue "SSL certificate expiring next month" "Production SSL certificate expires in 30 days and needs renewal" Active 1 "security;infrastructure"
+)
+
+function Get-TargetState {
+    param($Item)
+    if ($stateMap.ContainsKey($Item.Kind)) { return $stateMap[$Item.Kind][$Item.State] }
+    return $Item.State
+}
+
+# Verify all target states exist before anything is changed
+foreach ($item in $items) {
+    $typeName = $types[$item.Kind]
+    $targetState = Get-TargetState $item
+    $states = @(($workItemTypes | Where-Object { $_.name -eq $typeName }).states | ForEach-Object { $_.name })
+    if ($states -notcontains $targetState) {
+        Stop-Import "Work item type '$typeName' has no state '$targetState'." "The process was customized. Use a standard Agile or Scrum project."
+    }
+}
+
+Write-Host "`n  The following will be created in '$Project':"
+foreach ($kind in "Epic", "Feature", "Story", "Task", "Bug", "Issue") {
+    $count = @($items | Where-Object { $_.Kind -eq $kind }).Count
+    Write-Host ("    {0} x {1}" -f $count, $types[$kind])
+}
+Write-Host "  The first 3 iterations (sprints) also get new dates, starting today."
+Write-Host "  Running the import twice creates duplicate work items." -ForegroundColor Yellow
+
+$confirm = Read-Host "`nProceed with import? (Y/n)"
+if ($confirm -eq "n") {
+    Write-Host "Import cancelled. Nothing was created." -ForegroundColor Yellow
     exit 0
 }
 
-Write-Host "`nStarting EShopOnWeb work items import..." -ForegroundColor Cyan
-
 # ============================================
-# UPDATE EXISTING ITERATIONS WITH DATES
+# STEP 4: ITERATIONS
 # ============================================
-Write-Host "`nConfiguring Iterations..." -ForegroundColor Yellow
+Write-Step 4 "Configuring iterations" "Iterations (sprints) are the time boxes used for planning."
 
-# Get today's date for iteration planning
-$iterationStart = Get-Date
-$iterationDuration = 14  # 2-week iterations
-$iterationCount = 3
-$script:availableIterations = @()
-
-# Update existing iterations (Iteration 1-3) with dates
-for ($i = 1; $i -le $iterationCount; $i++) {
-    $iterationPath = "$Project\Iteration $i"
-    $startDate = $iterationStart.AddDays(($i - 1) * $iterationDuration)
-    $endDate = $startDate.AddDays($iterationDuration - 1)
-    
-    $startDateStr = $startDate.ToString("yyyy-MM-dd")
-    $endDateStr = $endDate.ToString("yyyy-MM-dd")
-    
-    try {
-        # Update existing iteration with dates
-        az boards iteration project update --path "\$iterationPath" --start-date $startDateStr --finish-date $endDateStr --output none 2>$null
-        if ($script:availableIterations -notcontains $iterationPath) {
-            $script:availableIterations += $iterationPath
+function Get-ChildNodes {
+    param($Node)
+    foreach ($child in @($Node.children)) {
+        if ($child) {
+            $child
+            Get-ChildNodes $child
         }
-        Write-Host "  Updated Iteration $i ($startDateStr to $endDateStr)" -ForegroundColor Green
-    } catch {
-        Write-Host "  Iteration $i could not be updated (may not exist)" -ForegroundColor DarkGray
     }
 }
 
-# Collect valid iterations from the project once and reuse everywhere
-try {
-    $iterationListJson = az boards iteration project list --output json 2>$null
-    if ($iterationListJson) {
-        $iterationList = $iterationListJson | ConvertFrom-Json
-        foreach ($iteration in $iterationList) {
-            if ($iteration.path -match "^\\$Project\\Iteration(\\Iteration)? \d+$") {
-                $normalizedPath = $iteration.path.TrimStart("\")
-                if ($script:availableIterations -notcontains $normalizedPath) {
-                    $script:availableIterations += $normalizedPath
-                }
+$tree = Invoke-Az @("boards", "iteration", "project", "list", "--depth", "5", "--project", $Project, "--organization", $Organization)
+if (-not $tree.Ok) { Stop-Import "Could not read the project iterations." "" $tree.Error }
+
+# Agile projects name them 'Iteration N', Scrum projects 'Sprint N'
+$iterations = @(Get-ChildNodes $tree.Data |
+    Where-Object { $_.name -match "^(Iteration|Sprint) \d+$" } |
+    Sort-Object { [int]($_.name -replace "\D") } |
+    Select-Object -First 3)
+if ($iterations.Count -eq 0) {
+    Stop-Import "No 'Iteration N' or 'Sprint N' iterations were found." "Add one under Project settings > Boards > Project configuration."
+}
+
+$teamResult = Invoke-Az @("boards", "iteration", "team", "list", "--team", $team, "--project", $Project, "--organization", $Organization)
+if (-not $teamResult.Ok) { Add-Problem "Could not read the iterations of team '$team'" $teamResult.Error }
+$teamIterationIds = @($teamResult.Data | ForEach-Object { $_.id })
+
+$iterationPaths = @()
+$start = (Get-Date).Date
+foreach ($iteration in $iterations) {
+    $finish = $start.AddDays(13)
+    $startText = $start.ToString("yyyy-MM-dd")
+    $finishText = $finish.ToString("yyyy-MM-dd")
+
+    $update = Invoke-Az @("boards", "iteration", "project", "update", "--path", $iteration.path,
+        "--start-date", $startText, "--finish-date", $finishText, "--project", $Project, "--organization", $Organization)
+    if ($update.Ok) { Write-Ok "$($iteration.name): $startText to $finishText" }
+    else { Add-Problem "Could not set dates on $($iteration.name)" $update.Error }
+
+    if ($teamIterationIds -notcontains $iteration.identifier) {
+        $add = Invoke-Az @("boards", "iteration", "team", "add", "--id", $iteration.identifier,
+            "--team", $team, "--project", $Project, "--organization", $Organization)
+        if ($add.Ok) { Write-Ok "$($iteration.name) added to team '$team'" }
+        else { Add-Problem "Could not add $($iteration.name) to team '$team'" $add.Error }
+    }
+
+    # '\Project\Iteration\Sprint 1' is referenced on work items as 'Project\Sprint 1'
+    $iterationPaths += $iteration.path.TrimStart("\") -replace "^([^\\]+)\\Iteration\\", '$1\'
+    $start = $finish.AddDays(1)
+}
+
+# ============================================
+# STEP 5: WORK ITEMS
+# ============================================
+Write-Step 5 "Creating work items" "Parents are created first so children can be linked: Epic > Feature > $($types.Story) > Task."
+
+$ids = @{}
+$createdCount = 0
+$number = 0
+$currentKind = ""
+
+foreach ($item in $items) {
+    $number++
+    $typeName = $types[$item.Kind]
+    if ($item.Kind -ne $currentKind) {
+        $currentKind = $item.Kind
+        Write-Host "`n  --- $typeName ---" -ForegroundColor Yellow
+    }
+    $label = "($number/$($items.Count)) $typeName '$($item.Title)'"
+
+    $fields = @(
+        "Microsoft.VSTS.Common.Priority=$($item.Priority)",
+        "System.Tags=$($item.Tags)"
+    )
+    if ($item.Points) {
+        # Only Agile User Stories use Story Points; everything else uses Effort
+        $pointsField = if ($flavor -eq "Agile" -and $item.Kind -eq "Story") { "StoryPoints" } else { "Effort" }
+        $fields += "Microsoft.VSTS.Scheduling.$pointsField=$($item.Points)"
+    }
+    if ($item.Remaining) { $fields += "Microsoft.VSTS.Scheduling.RemainingWork=$($item.Remaining)" }
+    # Scrum tasks only track Remaining Work
+    if ($flavor -eq "Agile") {
+        if ($item.Estimate) { $fields += "Microsoft.VSTS.Scheduling.OriginalEstimate=$($item.Estimate)" }
+        if ($item.Completed) { $fields += "Microsoft.VSTS.Scheduling.CompletedWork=$($item.Completed)" }
+    }
+    if ($item.Severity) { $fields += "Microsoft.VSTS.Common.Severity=$($item.Severity)" }
+    # The Bug form shows Repro Steps instead of Description
+    if ($item.Kind -eq "Bug") { $fields += "Microsoft.VSTS.TCM.ReproSteps=$($item.Description)" }
+
+    $arguments = @("boards", "work-item", "create", "--type", $typeName, "--title", $item.Title,
+        "--description", $item.Description, "--iteration", (Get-Random -InputObject $iterationPaths),
+        "--project", $Project, "--organization", $Organization, "--fields") + $fields
+    $created = Invoke-Az $arguments
+    if (-not $created.Ok -or -not $created.Data.id) {
+        Add-Problem "$label was not created" $created.Error
+        continue
+    }
+
+    $id = $created.Data.id
+    $ids[$item.Key] = $id
+    $createdCount++
+    $itemOk = $true
+    $targetState = Get-TargetState $item
+
+    if ($item.Parent) {
+        if ($ids.ContainsKey($item.Parent)) {
+            $link = Invoke-Az @("boards", "work-item", "relation", "add", "--id", "$id", "--relation-type", "Parent",
+                "--target-id", "$($ids[$item.Parent])", "--organization", $Organization)
+            if (-not $link.Ok) {
+                Add-Problem "#$id $label was not linked to its parent" $link.Error
+                $itemOk = $false
             }
+        } else {
+            Add-Problem "#$id $label has no parent link because the parent was not created"
+            $itemOk = $false
         }
     }
-} catch {
+
+    if ($created.Data.fields.'System.State' -ne $targetState) {
+        $update = Invoke-Az @("boards", "work-item", "update", "--id", "$id", "--state", $targetState, "--organization", $Organization)
+        if (-not $update.Ok -or $update.Data.fields.'System.State' -ne $targetState) {
+            Add-Problem "#$id $label could not be set to '$targetState'" $update.Error
+            $itemOk = $false
+        }
+    }
+
+    if ($itemOk) { Write-Ok "#$id $label [$targetState]" }
 }
 
-if (-not $script:availableIterations -or $script:availableIterations.Count -eq 0) {
-    Write-Host "  ERROR: No valid project iterations available after update/discovery." -ForegroundColor Red
-    Write-Host "  Ensure iterations exist (for example '$Project\Iteration 1') and rerun this script." -ForegroundColor Yellow
+# ============================================
+# STEP 6: RESULT
+# ============================================
+Write-Step 6 "Summary"
+Write-Host "  Work items created: $createdCount of $($items.Count)"
+$boardsUrl = "$Organization/$([uri]::EscapeDataString($Project))"
+
+if ($script:problems.Count -gt 0 -or $createdCount -ne $items.Count) {
+    Write-Host "`nImport FAILED or is incomplete ($($script:problems.Count) problem(s)):" -ForegroundColor Red
+    $script:problems | ForEach-Object { Write-Host "  - $_" -ForegroundColor Red }
+    Write-Host "`nBefore running again, delete the work items already created to avoid duplicates:" -ForegroundColor Yellow
+    Write-Host "  $boardsUrl/_workitems/recentlyupdated/"
     exit 1
 }
 
-# Add discovered iterations to team backlog
-Write-Host "`nAdding Iterations to Team backlog..." -ForegroundColor Yellow
-$team = "$Project Team"
-foreach ($iterationPath in $script:availableIterations) {
-    try {
-        az boards iteration team add --id "\$iterationPath" --team $team --output none 2>$null
-        Write-Host "  Added $iterationPath to team backlog" -ForegroundColor Green
-    } catch {
-        Write-Host "  $iterationPath already in team backlog" -ForegroundColor DarkGray
-    }
-}
-
-# Helper function to get a random iteration path
-function Get-RandomIterationPath {
-    if (-not $script:availableIterations -or $script:availableIterations.Count -eq 0) {
-        throw "No valid iterations available for assignment."
-    }
-
-    # Use a discovered valid iteration path
-    return Get-Random -InputObject $script:availableIterations
-}
-
-# Helper function to create work item and return ID
-function New-WorkItem {
-    param(
-        [string]$Type,
-        [string]$Title,
-        [string]$Description,
-        [string]$State = "New",
-        [int]$Priority = 2,
-        [string]$Tags = "",
-        [int]$StoryPoints = 0,
-        [int]$OriginalEstimate = 0,
-        [int]$RemainingWork = 0,
-        [int]$CompletedWork = 0,
-        [string]$Severity = "",
-        [int]$ParentId = 0,
-        [string]$IterationPath = ""
-    )
-    
-    # Create work item first (always creates in New state)
-    $fields = @(
-        "--title", "`"$Title`"",
-        "--type", $Type,
-        "--description", "`"$Description`"",
-        "--fields", "Microsoft.VSTS.Common.Priority=$Priority"
-    )
-    
-    if ($Tags) {
-        $fields += "--fields", "System.Tags=`"$Tags`""
-    }
-    
-    if ($StoryPoints -gt 0) {
-        $fields += "--fields", "Microsoft.VSTS.Scheduling.StoryPoints=$StoryPoints"
-    }
-    
-    if ($OriginalEstimate -gt 0) {
-        $fields += "--fields", "Microsoft.VSTS.Scheduling.OriginalEstimate=$OriginalEstimate"
-    }
-    
-    if ($RemainingWork -gt 0) {
-        $fields += "--fields", "Microsoft.VSTS.Scheduling.RemainingWork=$RemainingWork"
-    }
-    
-    if ($CompletedWork -gt 0) {
-        $fields += "--fields", "Microsoft.VSTS.Scheduling.CompletedWork=$CompletedWork"
-    }
-    
-    if ($Severity) {
-        $fields += "--fields", "Microsoft.VSTS.Common.Severity=`"$Severity`""
-    }
-    
-    if ($IterationPath) {
-        $fields += "--iteration", "`"$IterationPath`""
-    }
-    
-    # Debug: show the command being run
-    Write-Host "    Debug: Creating with iteration '$IterationPath'" -ForegroundColor DarkGray
-    
-    $errorOutput = $null
-    $jsonOutput = az boards work-item create @fields --output json 2>&1
-    
-    # Check if output contains error
-    if ($jsonOutput -match "^ERROR" -or $jsonOutput -match "TF\d+") {
-        Write-Host "  ERROR: Failed to create $Type : $Title" -ForegroundColor Red
-        Write-Host "    $jsonOutput" -ForegroundColor DarkRed
-        return 0
-    }
-    
-    if (-not $jsonOutput) {
-        Write-Host "  ERROR: Failed to create $Type : $Title (no output)" -ForegroundColor Red
-        return 0
-    }
-    
-    try {
-        $result = $jsonOutput | ConvertFrom-Json -ErrorAction Stop
-        $id = $result.id
-    } catch {
-        Write-Host "  ERROR: Failed to create $Type : $Title" -ForegroundColor Red
-        Write-Host "    $jsonOutput" -ForegroundColor DarkRed
-        return 0
-    }
-    
-    if (-not $id -or $id -le 0) {
-        Write-Host "  ERROR: Failed to create $Type : $Title" -ForegroundColor Red
-        return 0
-    }
-    
-    Write-Host "  Created $Type #$id : $Title" -ForegroundColor Green
-    
-    # Link to parent if specified
-    if ($ParentId -gt 0 -and $id -gt 0) {
-        az boards work-item relation add --id $id --relation-type Parent --target-id $ParentId --output none 2>$null
-        Write-Host "    Linked to parent #$ParentId" -ForegroundColor DarkGray
-    }
-    
-    # Update state if not "New" (must be done after creation)
-    if ($State -ne "New") {
-        az boards work-item update --id $id --fields "System.State=$State" --output none 2>$null
-        Write-Host "    State: $State" -ForegroundColor DarkYellow
-    }
-    
-    return $id
-}
-
-# ============================================
-# EPICS (3 epics with varied states)
-# ============================================
-Write-Host "`nCreating Epics..." -ForegroundColor Yellow
-
-$epicPlatform = New-WorkItem -Type "Epic" -Title "E-Commerce Platform Modernization" `
-    -Description "Modernize the EShopOnWeb platform to improve performance and scalability" `
-    -State "Active" -Priority 1 -Tags "modernization;platform" -IterationPath (Get-RandomIterationPath)
-
-$epicMobile = New-WorkItem -Type "Epic" -Title "Mobile Experience Enhancement" `
-    -Description "Develop and optimize mobile shopping experience for iOS and Android users" `
-    -State "Active" -Priority 2 -Tags "mobile;ux" -IterationPath (Get-RandomIterationPath)
-
-$epicPayment = New-WorkItem -Type "Epic" -Title "Payment & Checkout Optimization" `
-    -Description "Streamline payment processing and checkout flow to reduce cart abandonment" `
-    -State "New" -Priority 1 -Tags "payments;checkout" -IterationPath (Get-RandomIterationPath)
-
-# ============================================
-# FEATURES (5 features linked to epics)
-# ============================================
-Write-Host "`nCreating Features..." -ForegroundColor Yellow
-
-# Platform Epic Features
-$featCatalog = New-WorkItem -Type "Feature" -Title "Product Catalog Redesign" `
-    -Description "Redesign product catalog with improved filtering and search capabilities" `
-    -State "Active" -Priority 1 -Tags "catalog;search" -StoryPoints 13 -ParentId $epicPlatform -IterationPath (Get-RandomIterationPath)
-
-$featAuth = New-WorkItem -Type "Feature" -Title "User Authentication & Profile" `
-    -Description "Implement modern authentication with social login and enhanced profiles" `
-    -State "New" -Priority 1 -Tags "auth;security" -StoryPoints 8 -ParentId $epicPlatform -IterationPath (Get-RandomIterationPath)
-
-# Mobile Epic Features
-$featMobileUI = New-WorkItem -Type "Feature" -Title "Responsive Mobile UI" `
-    -Description "Create fully responsive UI optimized for mobile devices" `
-    -State "New" -Priority 1 -Tags "mobile;responsive" -StoryPoints 13 -ParentId $epicMobile -IterationPath (Get-RandomIterationPath)
-
-# Payment Epic Features
-$featPaymentGateway = New-WorkItem -Type "Feature" -Title "Payment Gateway Integration" `
-    -Description "Integrate multiple payment gateways including Stripe and PayPal" `
-    -State "New" -Priority 1 -Tags "payments;integration" -StoryPoints 13 -ParentId $epicPayment -IterationPath (Get-RandomIterationPath)
-
-$featOneClick = New-WorkItem -Type "Feature" -Title "One-Click Checkout" `
-    -Description "Implement streamlined one-click checkout for returning customers" `
-    -State "New" -Priority 2 -Tags "checkout;ux" -StoryPoints 8 -ParentId $epicPayment -IterationPath (Get-RandomIterationPath)
-
-# ============================================
-# USER STORIES (5 stories linked to features)
-# ============================================
-Write-Host "`nCreating User Stories..." -ForegroundColor Yellow
-
-# Product Catalog Stories
-$storySearch = New-WorkItem -Type "User Story" -Title "Implement advanced product search with filters" `
-    -Description "As a customer I want to filter products by price brand and size" `
-    -State "Active" -Priority 1 -Tags "search;filters" -StoryPoints 5 -ParentId $featCatalog -IterationPath (Get-RandomIterationPath)
-
-$storyImages = New-WorkItem -Type "User Story" -Title "Add product image gallery with zoom" `
-    -Description "As a customer I want to view multiple product images and zoom in for details" `
-    -State "Closed" -Priority 2 -Tags "images;ux" -StoryPoints 3 -ParentId $featCatalog -IterationPath (Get-RandomIterationPath)
-
-# Authentication Stories
-$storySocialLogin = New-WorkItem -Type "User Story" -Title "Add social login options" `
-    -Description "As a customer I want to sign in using Google or Facebook for convenience" `
-    -State "Active" -Priority 1 -Tags "auth;social" -StoryPoints 5 -ParentId $featAuth -IterationPath (Get-RandomIterationPath)
-
-# Mobile UI Stories
-$storyMobileNav = New-WorkItem -Type "User Story" -Title "Implement mobile-optimized navigation" `
-    -Description "As a mobile user I want easy thumb-friendly navigation to browse products" `
-    -State "New" -Priority 1 -Tags "mobile;navigation" -StoryPoints 5 -ParentId $featMobileUI -IterationPath (Get-RandomIterationPath)
-
-# Payment Stories
-$storyStripe = New-WorkItem -Type "User Story" -Title "Integrate Stripe payment processing" `
-    -Description "As a customer I want to pay securely with my credit card through Stripe" `
-    -State "New" -Priority 1 -Tags "payments;stripe" -StoryPoints 8 -ParentId $featPaymentGateway -IterationPath (Get-RandomIterationPath)
-
-# ============================================
-# TASKS (5 tasks linked to stories)
-# ============================================
-Write-Host "`nCreating Tasks..." -ForegroundColor Yellow
-
-# Search Tasks - linked to search story
-New-WorkItem -Type "Task" -Title "Set up Elasticsearch for product search" `
-    -Description "Configure and deploy Elasticsearch cluster for product search" `
-    -State "Closed" -Priority 1 -Tags "infrastructure;search" -OriginalEstimate 8 -RemainingWork 0 -CompletedWork 8 `
-    -ParentId $storySearch -IterationPath (Get-RandomIterationPath)
-
-New-WorkItem -Type "Task" -Title "Create product filter UI components" `
-    -Description "Develop reusable filter components for price range and categories" `
-    -State "Active" -Priority 1 -Tags "frontend;components" -OriginalEstimate 16 -RemainingWork 10 -CompletedWork 6 `
-    -ParentId $storySearch -IterationPath (Get-RandomIterationPath)
-
-# Image Gallery Tasks - linked to images story
-New-WorkItem -Type "Task" -Title "Implement image zoom component" `
-    -Description "Create React component for product image zoom functionality" `
-    -State "Closed" -Priority 2 -Tags "frontend;images" -OriginalEstimate 8 -RemainingWork 0 -CompletedWork 8 `
-    -ParentId $storyImages -IterationPath (Get-RandomIterationPath)
-
-# OAuth Tasks - linked to social login story
-New-WorkItem -Type "Task" -Title "Create OAuth integration for Google" `
-    -Description "Implement Google OAuth 2.0 authentication flow" `
-    -State "Active" -Priority 1 -Tags "auth;google" -OriginalEstimate 8 -RemainingWork 4 -CompletedWork 4 `
-    -ParentId $storySocialLogin -IterationPath (Get-RandomIterationPath)
-
-New-WorkItem -Type "Task" -Title "Create OAuth integration for Facebook" `
-    -Description "Implement Facebook Login authentication flow" `
-    -State "New" -Priority 2 -Tags "auth;facebook" -OriginalEstimate 8 -RemainingWork 8 `
-    -ParentId $storySocialLogin -IterationPath (Get-RandomIterationPath)
-
-# ============================================
-# BUGS (5 bugs with varied states)
-# ============================================
-Write-Host "`nCreating Bugs..." -ForegroundColor Yellow
-
-New-WorkItem -Type "Bug" -Title "Product images not loading on slow connections" `
-    -Description "Product images fail to load or timeout on 3G connections" `
-    -State "Resolved" -Priority 1 -Tags "images;performance" -Severity "3 - Medium" -IterationPath (Get-RandomIterationPath)
-
-New-WorkItem -Type "Bug" -Title "Search results showing out-of-stock items" `
-    -Description "Search results include products that are out of stock without indication" `
-    -State "Active" -Priority 2 -Tags "search;inventory" -Severity "2 - High" -IterationPath (Get-RandomIterationPath)
-
-New-WorkItem -Type "Bug" -Title "Cart total not updating after quantity change" `
-    -Description "When changing item quantity in cart the total does not update" `
-    -State "Closed" -Priority 1 -Tags "cart;calculation" -Severity "2 - High" -IterationPath (Get-RandomIterationPath)
-
-New-WorkItem -Type "Bug" -Title "Mobile menu overlapping content on iOS Safari" `
-    -Description "Navigation menu overlaps page content on iOS Safari orientation change" `
-    -State "New" -Priority 2 -Tags "mobile;ios" -Severity "3 - Medium" -IterationPath (Get-RandomIterationPath)
-
-New-WorkItem -Type "Bug" -Title "Social login failing with popup blocker" `
-    -Description "Social login popup is blocked by default browser settings" `
-    -State "Active" -Priority 2 -Tags "auth;popup" -Severity "2 - High" -IterationPath (Get-RandomIterationPath)
-
-# ============================================
-# ISSUES (5 issues with varied states)
-# ============================================
-Write-Host "`nCreating Issues..." -ForegroundColor Yellow
-
-New-WorkItem -Type "Issue" -Title "Third-party shipping API downtime" `
-    -Description "FedEx API experiencing intermittent outages affecting order tracking" `
-    -State "Active" -Priority 1 -Tags "integration;shipping" -IterationPath (Get-RandomIterationPath)
-
-New-WorkItem -Type "Issue" -Title "Payment gateway rate limits reached" `
-    -Description "Stripe rate limits being hit during peak hours causing failures" `
-    -State "Active" -Priority 1 -Tags "payments;performance" -IterationPath (Get-RandomIterationPath)
-
-New-WorkItem -Type "Issue" -Title "CDN cache invalidation delays" `
-    -Description "Product updates taking up to 2 hours to reflect due to CDN cache" `
-    -State "Closed" -Priority 2 -Tags "infrastructure;cdn" -IterationPath (Get-RandomIterationPath)
-
-New-WorkItem -Type "Issue" -Title "Database connection pool exhaustion" `
-    -Description "Database connections being exhausted during traffic spikes" `
-    -State "Closed" -Priority 1 -Tags "database;performance" -IterationPath (Get-RandomIterationPath)
-
-New-WorkItem -Type "Issue" -Title "SSL certificate expiring next month" `
-    -Description "Production SSL certificate expires in 30 days and needs renewal" `
-    -State "Active" -Priority 1 -Tags "security;infrastructure" -IterationPath (Get-RandomIterationPath)
-
-# ============================================
-# SUMMARY
-# ============================================
-Write-Host "`n========================================" -ForegroundColor Cyan
-Write-Host "Import Complete!" -ForegroundColor Green
-Write-Host "========================================" -ForegroundColor Cyan
-Write-Host "Created a total of 28 work items with full hierarchy and varied states"
+Write-Host "`nImport successful! All $createdCount work items were created, linked and updated." -ForegroundColor Green
+Write-Host "`nExplore the results:"
+Write-Host "  Work items: $boardsUrl/_workitems/recentlyupdated/"
+Write-Host "  Backlogs:   $boardsUrl/_backlogs"
+Write-Host "  Sprints:    $boardsUrl/_sprints"
+exit 0
