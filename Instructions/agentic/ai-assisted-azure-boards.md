@@ -18,7 +18,7 @@ lab:
 
 ## Customer Scenario
 
-A common customer scenario we see today is DevOps teams using **Azure DevOps Boards** as the **system of record** for project and work management - planning epics, tracking user stories, managing backlogs, and aligning delivery to business priorities while relying on **GitHub Copilot** as their primary generative AI assistant inside the developer workflow. With the **new integration** between Azure DevOps Boards and GitHub Copilot, these two worlds now come together seamlessly: developers can work in GitHub and their IDE with Copilot while staying fully connected to the work items, acceptance criteria, and priorities defined in Azure Boards. Copilot can surface context from linked work items, helping developers generate more relevant code, tests, and comments that directly map back to tracked requirements, while updates and progress remain visible to project managers in Azure DevOps. The result is a **unified experience** where planning and governance stay centralized in Azure DevOps Boards, AI-powered coding productivity lives in GitHub, and teams no longer have to choose between strong project management and modern, generative AI–driven development—they get both, working together by design.
+A common customer scenario we see today is DevOps teams using **Azure DevOps Boards** as the **system of record** for project and work management - planning epics, tracking user stories or Product Backlog Items, managing backlogs, and aligning delivery to business priorities while relying on **GitHub Copilot** as their primary generative AI assistant inside the developer workflow. With the **new integration** between Azure DevOps Boards and GitHub Copilot, these two worlds now come together seamlessly: developers can work in GitHub and their IDE with Copilot while staying fully connected to the work items, acceptance criteria, and priorities defined in Azure Boards. Copilot can surface context from linked work items, helping developers generate more relevant code, tests, and comments that directly map back to tracked requirements, while updates and progress remain visible to project managers in Azure DevOps. The result is a **unified experience** where planning and governance stay centralized in Azure DevOps Boards, AI-powered coding productivity lives in GitHub, and teams no longer have to choose between strong project management and modern, generative AI–driven development—they get both, working together by design.
 
 ## Lab Scenario
 
@@ -86,7 +86,7 @@ If you don't already have an Azure DevOps Project, follow these steps:
 2. Select **New Project**
 3. Name the project **ado-mslearn-devops**
 4. Set visibility to **Private**
-5. Choose **Agile** for work item process (Advanced)
+5. Choose **Agile** (or **Scrum**) for work item process (Advanced)
 6. Select **Create**
 
 ### Step 5: Import Sample Work Items
@@ -104,21 +104,33 @@ If you don't already have an Azure DevOps Project, follow these steps:
 
    ```
 
-1. Execute the **Import-EShopWorkItems.ps1** PowerShell script, to populate Azure Boards with realistic work items (Epics, Features, User Stories, Bugs). 
+1. Sign in to Azure CLI, then execute the **Import-EShopWorkItems.ps1** PowerShell script, to populate Azure Boards with realistic work items (Epics, Features, User Stories, Tasks, Bugs, Issues). 
 
-   > **Note**: The script will prompt for your Azure DevOps credentials, as well as the organization and project to use for the import. It relies on the [Azure CLI extension for Azure DevOps](https://learn.microsoft.com/cli/azure/devops?view=azure-cli-latest), which will get installed if not already set up on your machine.
+   > **Note**: The script prompts for the organization and an existing project. It detects whether the project uses the Agile or Scrum process. In Scrum projects, User Stories are created as **Product Backlog Items** and Issues as **Impediments**. It relies on the [Azure CLI extension for Azure DevOps](https://learn.microsoft.com/cli/azure/devops?view=azure-cli-latest), which will get installed if not already set up on your machine.
 
    ```powershell
-   .\Import-EShopWorkItems.ps1
+   az login
+   .\scripts\Import-EShopWorkItems.ps1
 
    ```
+
+   The import is complete only when the script reports **Import successful!**. If it reports problems, delete any work items it created before running it again.
+
+   If Azure CLI reports local permission errors (including on `az devops logout`), run the script with an isolated configuration. This signs in to your organization's Microsoft Entra tenant, ignores saved PAT credentials for this run, and restores your environment and removes the temporary configuration afterward. It does not grant additional Azure DevOps permissions.
+
+   ```powershell
+   .\scripts\Import-EShopWorkItems.ps1 -UseCleanConfig -TenantId <your-tenant-id>
+   ```
+
+   Find the tenant in **Organization settings → Microsoft Entra**. If you omit `-TenantId` when using `-UseCleanConfig`, the script prompts for it.
+
    > **Note**: This scripts uses [PowerShell 7](https://learn.microsoft.com/en-us/powershell/scripting/install/install-powershell?view=powershell-7.5). Run the PowerShell install for your system if the script should error when launched.
 
 ## Step 6: Verify Azure Boards work items after import
 1. Navigate to **Boards → Backlogs**
-2. Expand the hierarchy to see: **Epic → Feature → User Story → Task**
-3. Navigate to **Boards → Sprints** and confirm Sprints 1-4 are visible
-4. Open the **Sprint 1** board to see work items assigned to the current sprint
+2. Expand the hierarchy to see: **Epic → Feature → User Story → Task** (Scrum: **Epic → Feature → Product Backlog Item → Task**)
+3. Navigate to **Boards → Sprints** and confirm that the first three sprints have dates (named **Iteration 1-3** in Agile, **Sprint 1-3** in Scrum)
+4. Open the first sprint's board to see work items assigned to the current sprint. The script assigns items to the three sprints at random.
 
 With all the above steps completed, you are ready to continue with the exercise.
 
@@ -149,7 +161,7 @@ Before delegating work to Copilot's coding agent, use **GitHub Copilot Chat** to
 1. **Copy** the following prompt into the chat window, allowing Copilot to **identify Copilot-ready work items** 
 
    ```
-   I have the following work items in my Sprint 1 backlog:
+   I have the following work items in my backlog:
    - Bug: "Search results showing out-of-stock items" - needs to filter/badge out-of-stock products
    - Bug: "Product images not loading on slow connections" - lazy loading and placeholders needed
    - Task: "Create product filter UI components" - React/Razor filter components
@@ -176,10 +188,10 @@ Before delegating work to Copilot's coding agent, use **GitHub Copilot Chat** to
 
    **Analyze the output**: Validate Copilot's suggested acceptance criteria and its level of detail, including the requested checkboxes and requirements.
 
-1. Now, you will use Copilot Chat to **decompose a larger user story** into smaller, delegatable tasks:
+1. Now, you will use Copilot Chat to **decompose a larger user story** (a **Product Backlog Item** in Scrum) into smaller, delegatable tasks:
 
    ```
-   I have a user story: "Add social login options (Google, Facebook, Apple)"
+   I have a backlog item: "Add social login options (Google, Facebook, Apple)"
 
    For an ASP.NET Core application using ASP.NET Identity, break this down into:
    1. Individual tasks that could each be delegated to Copilot coding agent
@@ -195,7 +207,7 @@ Apart from analyzing Azure Boards work items, you can also use work items descri
 
 ### Scenario Context
 
-Your team has identified a critical bug in Sprint 1: **"Search results showing out-of-stock items"**. This bug causes customer confusion as products that cannot be purchased appear in search results without any indication of their availability status.
+Your team has identified a critical bug: **"Search results showing out-of-stock items"**. This bug causes customer confusion as products that cannot be purchased appear in search results without any indication of their availability status.
 
 ### Locate and Enhance the Bug Work Item
 
@@ -318,9 +330,9 @@ These bugs are independent and can be delegated in parallel.
    - Visual regression test if available
    ```
 
-**Bug 2 - Social Logging Failing:**
+**Bug 2 - Social Login Failing:**
 
-1. Add the below guidelines to the **discussions** field of the work item with title **social logging failing with popup blocker**:
+1. Add the below guidelines to the **discussions** field of the work item with title **Social login failing with popup blocker**:
 
    ```markdown
    ## Problem
