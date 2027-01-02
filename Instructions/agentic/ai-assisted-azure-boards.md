@@ -116,6 +116,14 @@ If you don't already have an Azure DevOps Project, follow these steps:
 
    The import is complete only when the script reports **Import successful!**. If it reports problems, delete any work items it created before running it again.
 
+   If Azure CLI reports local permission errors (including on `az devops logout`), run the script with an isolated configuration. This signs in to your organization's Microsoft Entra tenant, ignores saved PAT credentials for this run, and restores your environment and removes the temporary configuration afterward. It does not grant additional Azure DevOps permissions.
+
+   ```powershell
+   .\scripts\Import-EShopWorkItems.ps1 -UseCleanConfig -TenantId <your-tenant-id>
+   ```
+
+   Find the tenant in **Organization settings → Microsoft Entra**. If you omit `-TenantId` when using `-UseCleanConfig`, the script prompts for it.
+
    > **Note**: This scripts uses [PowerShell 7](https://learn.microsoft.com/en-us/powershell/scripting/install/install-powershell?view=powershell-7.5). Run the PowerShell install for your system if the script should error when launched.
 
 ## Step 6: Verify Azure Boards work items after import

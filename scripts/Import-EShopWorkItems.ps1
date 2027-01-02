@@ -1,11 +1,50 @@
+#Requires -Version 7.0
+
 # EShopOnWeb Work Items Import Script
 # Supports Azure DevOps projects based on the Agile or Scrum process.
 # Prerequisites: Azure CLI, signed in with 'az login', and an existing Azure DevOps project.
 
 param(
     [string]$Organization = "",
-    [string]$Project = ""
+    [string]$Project = "",
+    [switch]$UseCleanConfig,
+    [string]$TenantId = ""
 )
+
+if ($UseCleanConfig) {
+    if (-not $TenantId) { $TenantId = Read-Host "Enter the Microsoft Entra tenant ID of your Azure DevOps organization" }
+    if (-not $TenantId) {
+        Write-Host "A tenant ID is required for clean configuration sign-in." -ForegroundColor Red
+        exit 1
+    }
+
+    $cleanConfig = Join-Path ([System.IO.Path]::GetTempPath()) ("eshop-azure-cli-" + [guid]::NewGuid())
+    $savedEnvironment = @{}
+    foreach ($name in "AZURE_CONFIG_DIR", "AZURE_DEVOPS_EXT_CONFIG_DIR", "AZURE_DEVOPS_EXT_PAT") {
+        $savedEnvironment[$name] = [Environment]::GetEnvironmentVariable($name, "Process")
+    }
+    try {
+        [void](New-Item -ItemType Directory -Path $cleanConfig -ErrorAction Stop)
+        $env:AZURE_CONFIG_DIR = $cleanConfig
+        [Environment]::SetEnvironmentVariable("AZURE_DEVOPS_EXT_CONFIG_DIR", $null, "Process")
+        [Environment]::SetEnvironmentVariable("AZURE_DEVOPS_EXT_PAT", $null, "Process")
+        Write-Host "Using a temporary Azure CLI configuration. Your existing configuration will not be changed." -ForegroundColor Yellow
+        $childArguments = @("-NoProfile", "-File", $PSCommandPath, "-TenantId", $TenantId)
+        if ($Organization) { $childArguments += "-Organization", $Organization }
+        if ($Project) { $childArguments += "-Project", $Project }
+        $pwsh = Join-Path $PSHOME $(if ($IsWindows) { "pwsh.exe" } else { "pwsh" })
+        & $pwsh @childArguments
+        $exitCode = $LASTEXITCODE
+    } finally {
+        foreach ($name in $savedEnvironment.Keys) {
+            [Environment]::SetEnvironmentVariable($name, $savedEnvironment[$name], "Process")
+        }
+        if (Test-Path -LiteralPath $cleanConfig) {
+            Remove-Item -LiteralPath $cleanConfig -Recurse -Force -ErrorAction Stop
+        }
+    }
+    exit $exitCode
+}
 
 $ErrorActionPreference = "Continue"
 $script:totalSteps = 6
@@ -45,10 +84,10 @@ function Invoke-Az {
     $data = $null
     if ($ok -and $text.Trim()) {
         try {
-            $data = $text | ConvertFrom-Json -ErrorAction Stop
+            $data = $text | ConvertFrom-Json -AsHashtable -ErrorAction Stop
         } catch {
             $ok = $false
-            $errorText = "Unexpected output from Azure CLI: $text"
+            $errorText = "Could not parse Azure CLI JSON: $($_.Exception.Message)"
         }
     }
     return [pscustomobject]@{ Ok = $ok; Data = $data; Error = $errorText.Trim() }
@@ -66,6 +105,14 @@ Write-Step 1 "Checking prerequisites" "Azure CLI, your sign-in, and the azure-de
 
 if (-not (Get-Command az -ErrorAction SilentlyContinue)) {
     Stop-Import "Azure CLI was not found." "Install it from https://aka.ms/installazurecli and restart your terminal."
+}
+
+if ($TenantId) {
+    Write-Host "  Signing in to tenant '$TenantId' (an Azure subscription is not required)..." -ForegroundColor Yellow
+    $login = Invoke-Az @("login", "--tenant", $TenantId, "--allow-no-subscriptions")
+    if (-not $login.Ok) {
+        Stop-Import "Could not sign in to the specified tenant." "" $login.Error
+    }
 }
 
 $account = Invoke-Az @("account", "show")
