@@ -3,6 +3,9 @@
 ##
 ## Get latest from `dotnet new gitignore`
 
+# The sample moved to MicrosoftLearning/EShopOnWebDN11; keep local remnants out of Git.
+/EShopOnWebDN11/
+
 # dotenv files
 #.env
 

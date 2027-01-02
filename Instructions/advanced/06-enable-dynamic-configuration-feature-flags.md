@@ -1,8 +1,14 @@
 ---
 lab:
   topic: Advanced
-  title: "Enable Dynamic Configuration and Feature Flags"
-  description: "Learn how to use Azure App Configuration to manage application settings and feature flags centrally with dynamic feature toggling."
+  title: Enable Dynamic Configuration and Feature Flags
+  description: Learn how to use Azure App Configuration to manage application settings and feature flags centrally with dynamic feature toggling.
+  duration: 45 minutes
+  level: 400
+  islab: true
+  primarytopics:
+    - Azure
+    - Azure App Configuration
 ---
 
 # Enable Dynamic Configuration and Feature Flags
@@ -195,7 +201,7 @@ In this step, you'll define several App Service Environment Variables to connect
 
 > **Note**: use the "Show Values" option (the eye icon) to unhide the characters while typing
 
-- **Name**: AppConfigEndPoint
+- **Name**: AppConfigEndpoint
 - **Value**: The URL of the App Configuration resource, including **https://** (_https://%yourappconfigname%.azconfig.io)
 - **Name**: UseAppConfig
 - **Value**: true

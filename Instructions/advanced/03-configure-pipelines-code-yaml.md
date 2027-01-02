@@ -1,8 +1,11 @@
 ---
 lab:
   topic: Advanced
-  title: "Configure Pipelines as Code with YAML"
-  description: "Learn how to define build and release pipelines using YAML, allowing access to pipeline features with markup files managed like source code."
+  title: Configure Pipelines as Code with YAML
+  description: Learn how to define build and release pipelines using YAML, allowing access to pipeline features with markup files managed like source code.
+  duration: 45 minutes
+  level: 400
+  islab: true
 ---
 
 # Configure Pipelines as Code with YAML
@@ -95,7 +98,7 @@ You'll create an Azure web app to deploy your application to.
 
    ```bash
    WEBAPPNAME=eshoponWebYAML$RANDOM$RANDOM
-   az webapp create --resource-group $RESOURCEGROUPNAME --plan $SERVICEPLANNAME --name $WEBAPPNAME
+   az webapp create --resource-group $RESOURCEGROUPNAME --plan $SERVICEPLANNAME --name $WEBAPPNAME --runtime "DOTNETCORE|10.0"
    ```
 
 > **Note**: Record the name of the web app. You'll need it later in this lab.

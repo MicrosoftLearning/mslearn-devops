@@ -1,8 +1,14 @@
 ---
 lab:
   topic: Advanced
-  title: "Control Deployments using Release Gates"
-  description: "Learn how to configure deployment gates and use them to control the execution of Azure Pipelines with environment-specific deployment criteria."
+  title: Control Deployments using Release Gates
+  description: Learn how to configure deployment gates and use them to control the execution of Azure Pipelines with environment-specific deployment criteria.
+  duration: 75 minutes
+  level: 400
+  islab: true
+  primarytopics:
+    - Azure
+    - Azure Pipelines
 ---
 
 # Control Deployments using Release Gates
@@ -128,8 +134,8 @@ You'll create two Azure web apps representing the DevTest and Production environ
 
    ```bash
    SUFFIX=$RANDOM$RANDOM
-   az webapp create -g $RESOURCEGROUPNAME -p $SERVICEPLANNAME -n RGATES$SUFFIX-DevTest
-   az webapp create -g $RESOURCEGROUPNAME -p $SERVICEPLANNAME -n RGATES$SUFFIX-Prod
+   az webapp create -g $RESOURCEGROUPNAME -p $SERVICEPLANNAME -n RGATES$SUFFIX-DevTest --runtime "DOTNETCORE|9.0"
+   az webapp create -g $RESOURCEGROUPNAME -p $SERVICEPLANNAME -n RGATES$SUFFIX-Prod --runtime "DOTNETCORE|9.0"
    ```
 
 > **Note**: Record the name of the DevTest web app. You'll need it later.

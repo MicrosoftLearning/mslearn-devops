@@ -1,8 +1,14 @@
 ---
 lab:
   topic: Advanced
-  title: "Monitor Application Performance with Azure Load Testing"
-  description: "Learn how to use Azure Load Testing to simulate performance testing against live-running web applications with different load scenarios."
+  title: Monitor Application Performance with Azure Load Testing
+  description: Learn how to use Azure Load Testing to simulate performance testing against live-running web applications with different load scenarios.
+  duration: 35 minutes
+  level: 400
+  islab: true
+  primarytopics:
+    - Azure
+    - Azure Load Testing
 ---
 
 # Monitor Application Performance with Azure Load Testing
@@ -93,7 +99,7 @@ You'll create Azure resources needed for this lab using Azure Cloud Shell.
 
    ```bash
    WEBAPPNAME=az400eshoponweb$RANDOM$RANDOM
-   az webapp create --resource-group $RESOURCEGROUPNAME --plan $SERVICEPLANNAME --name $WEBAPPNAME
+   az webapp create --resource-group $RESOURCEGROUPNAME --plan $SERVICEPLANNAME --name $WEBAPPNAME --runtime "DOTNETCORE|9.0"
    ```
 
 > **Note**: Record the name of the web app. You will need it later in this lab.
