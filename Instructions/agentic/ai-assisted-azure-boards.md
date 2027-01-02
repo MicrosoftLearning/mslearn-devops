@@ -18,7 +18,7 @@ lab:
 
 ## Customer Scenario
 
-A common customer scenario we see today is DevOps teams using **Azure DevOps Boards** as the **system of record** for project and work management - planning epics, tracking user stories, managing backlogs, and aligning delivery to business priorities while relying on **GitHub Copilot** as their primary generative AI assistant inside the developer workflow. With the **new integration** between Azure DevOps Boards and GitHub Copilot, these two worlds now come together seamlessly: developers can work in GitHub and their IDE with Copilot while staying fully connected to the work items, acceptance criteria, and priorities defined in Azure Boards. Copilot can surface context from linked work items, helping developers generate more relevant code, tests, and comments that directly map back to tracked requirements, while updates and progress remain visible to project managers in Azure DevOps. The result is a **unified experience** where planning and governance stay centralized in Azure DevOps Boards, AI-powered coding productivity lives in GitHub, and teams no longer have to choose between strong project management and modern, generative AI–driven development—they get both, working together by design.
+A common customer scenario we see today is DevOps teams using **Azure DevOps Boards** as the **system of record** for project and work management - planning epics, tracking user stories or Product Backlog Items, managing backlogs, and aligning delivery to business priorities while relying on **GitHub Copilot** as their primary generative AI assistant inside the developer workflow. With the **new integration** between Azure DevOps Boards and GitHub Copilot, these two worlds now come together seamlessly: developers can work in GitHub and their IDE with Copilot while staying fully connected to the work items, acceptance criteria, and priorities defined in Azure Boards. Copilot can surface context from linked work items, helping developers generate more relevant code, tests, and comments that directly map back to tracked requirements, while updates and progress remain visible to project managers in Azure DevOps. The result is a **unified experience** where planning and governance stay centralized in Azure DevOps Boards, AI-powered coding productivity lives in GitHub, and teams no longer have to choose between strong project management and modern, generative AI–driven development—they get both, working together by design.
 
 ## Lab Scenario
 
@@ -161,7 +161,7 @@ Before delegating work to Copilot's coding agent, use **GitHub Copilot Chat** to
 1. **Copy** the following prompt into the chat window, allowing Copilot to **identify Copilot-ready work items** 
 
    ```
-   I have the following work items in my Sprint 1 backlog:
+   I have the following work items in my backlog:
    - Bug: "Search results showing out-of-stock items" - needs to filter/badge out-of-stock products
    - Bug: "Product images not loading on slow connections" - lazy loading and placeholders needed
    - Task: "Create product filter UI components" - React/Razor filter components
@@ -188,10 +188,10 @@ Before delegating work to Copilot's coding agent, use **GitHub Copilot Chat** to
 
    **Analyze the output**: Validate Copilot's suggested acceptance criteria and its level of detail, including the requested checkboxes and requirements.
 
-1. Now, you will use Copilot Chat to **decompose a larger user story** into smaller, delegatable tasks:
+1. Now, you will use Copilot Chat to **decompose a larger user story** (a **Product Backlog Item** in Scrum) into smaller, delegatable tasks:
 
    ```
-   I have a user story: "Add social login options (Google, Facebook, Apple)"
+   I have a backlog item: "Add social login options (Google, Facebook, Apple)"
 
    For an ASP.NET Core application using ASP.NET Identity, break this down into:
    1. Individual tasks that could each be delegated to Copilot coding agent
@@ -207,7 +207,7 @@ Apart from analyzing Azure Boards work items, you can also use work items descri
 
 ### Scenario Context
 
-Your team has identified a critical bug in Sprint 1: **"Search results showing out-of-stock items"**. This bug causes customer confusion as products that cannot be purchased appear in search results without any indication of their availability status.
+Your team has identified a critical bug: **"Search results showing out-of-stock items"**. This bug causes customer confusion as products that cannot be purchased appear in search results without any indication of their availability status.
 
 ### Locate and Enhance the Bug Work Item
 
@@ -330,9 +330,9 @@ These bugs are independent and can be delegated in parallel.
    - Visual regression test if available
    ```
 
-**Bug 2 - Social Logging Failing:**
+**Bug 2 - Social Login Failing:**
 
-1. Add the below guidelines to the **discussions** field of the work item with title **social logging failing with popup blocker**:
+1. Add the below guidelines to the **discussions** field of the work item with title **Social login failing with popup blocker**:
 
    ```markdown
    ## Problem
